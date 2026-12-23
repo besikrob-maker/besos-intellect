@@ -5,45 +5,278 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ბესოს ინტელექტი</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
-    .row { display: flex; gap: 8px; margin-bottom: 12px; }
-    input, textarea, button { font-size: 15px; border-radius: 8px; border: 1px solid #334155; padding: 10px; }
-    input, textarea { background: #1e293b; color: #f8fafc; width: 100%; }
-    button { background: #2563eb; color: #fff; border: none; cursor: pointer; padding: 10px 16px; }
-    #log { background: #1e293b; border-radius: 10px; padding: 14px; min-height: 220px; white-space: pre-wrap; margin-bottom: 12px; }
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .app {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+    }
+    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    input, select, textarea, button {
+      font-size: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card);
+      padding: 10px;
+      width: 100%;
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    .row { display: flex; gap: 8px; align-items: stretch; }
+    button {
+      background: var(--accent);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      width: auto;
+      padding: 10px 18px;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary { background: var(--card); border: 1px solid var(--border); }
+    #chat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 300px;
+      max-height: 60vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .msg.user { border-left: 4px solid #38bdf8; }
+    .msg.step { border-left: 4px solid #a78bfa; }
+    .msg.final { border-left: 4px solid #22c55e; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   </style>
 </head>
 <body>
-  <h2>ბესოს ინტელექტი</h2>
-  <div class="row">
-    <input id="key" type="password" placeholder="ჩასვი OpenRouter API გასაღები (sk-or-...)" />
+  <div class="app">
+    <header>
+      <h1>ბესოს ინტელექტი</h1>
+      <span class="badge">3-საფეხურიანი ჯაჭვი • OpenRouter</span>
+    </header>
+
+    <div class="panel">
+      <div class="row">
+        <input id="apiKey" type="password" placeholder="ჩასვი OpenRouter API გასაღები (sk-or-...)" />
+        <button id="clearChat" class="secondary" type="button">გასუფთავება</button>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="m1">1. იდეა / პირველი ხმა</label>
+          <select id="m1">
+            <option value="openrouter/free" selected>openrouter/free (ავტო-უფასო)</option>
+            <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (:free)</option>
+            <option value="google/gemini-2.0-flash-exp:free">Gemini 2.0 Flash Exp (:free)</option>
+          </select>
+        </div>
+        <div>
+          <label for="m2">2. კრიტიკა / გაღრმავება</label>
+          <select id="m2">
+            <option value="openrouter/free" selected>openrouter/free (ავტო-უფასო)</option>
+            <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (:free)</option>
+            <option value="google/gemini-2.0-flash-exp:free">Gemini 2.0 Flash Exp (:free)</option>
+          </select>
+        </div>
+        <div>
+          <label for="m3">3. საბოლოო პასუხი</label>
+          <select id="m3">
+            <option value="openrouter/free" selected>openrouter/free (ავტო-უფასო)</option>
+            <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (:free)</option>
+            <option value="google/gemini-2.0-flash-exp:free">Gemini 2.0 Flash Exp (:free)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="chat">
+      <div class="msg step">
+        <div class="meta">სისტემა</div>
+        მზადაა. ჩასვი გასაღები და დაწერე შეტყობინება — პასუხი გაივლის 3-საფეხურიან ჯაჭვს.
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <textarea id="prompt" placeholder="დაწერე შეტყობინება..."></textarea>
+        <button id="send" type="button">გაგზავნა</button>
+      </div>
+    </div>
   </div>
-  <div id="log">მზადაა. ჩაწერე შეტყობინება ქვემოთ.</div>
-  <div class="row">
-    <textarea id="msg" rows="2" placeholder="დაწერე შეტყობინება..."></textarea>
-    <button id="send">გაგზავნა</button>
-  </div>
+
   <script>
-    const log = document.getElementById('log');
-    const messages = [{ role: 'system', content: 'უპასუხე მოკლედ და გასაგებად ქართულად.' }];
-    document.getElementById('send').onclick = async () => {
-      const apiKey = document.getElementById('key').value.trim();
-      const input = document.getElementById('msg');
-      const text = input.value.trim();
-      if (!apiKey || !text) return alert('შეავსე API გასაღები და შეტყობინება.');
-      messages.push({ role: 'user', content: text });
-      log.textContent += `\n\nშენ: ${text}`;
-      input.value = '';
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'openai/gpt-4o-mini', messages })
-      });
-      const data = await res.json();
-      const reply = data.choices?.[0]?.message?.content || JSON.stringify(data);
-      messages.push({ role: 'assistant', content: reply });
-      log.textContent += `\nAI: ${reply}`;
-    };
+    const keyEl = document.getElementById('apiKey');
+    const promptEl = document.getElementById('prompt');
+    const chatEl = document.getElementById('chat');
+    const sendBtn = document.getElementById('send');
+    const clearBtn = document.getElementById('clearChat');
+
+    const savedKey = localStorage.getItem('besos_or_key');
+    if (savedKey) keyEl.value = savedKey;
+    keyEl.addEventListener('input', () => localStorage.setItem('besos_or_key', keyEl.value.trim()));
+
+    const FALLBACKS = [
+      'openrouter/free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'google/gemini-2.0-flash-exp:free'
+    ];
+
+    function addMsg(roleClass, title, text) {
+      const box = document.createElement('div');
+      box.className = `msg ${roleClass}`;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = title;
+      const body = document.createElement('div');
+      body.textContent = text;
+      box.append(meta, body);
+      chatEl.appendChild(box);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return body;
+    }
+
+    async function callModel(apiKey, preferredModel, messages) {
+      const queue = [preferredModel, ...FALLBACKS.filter(m => m !== preferredModel)];
+      let lastError = 'უცნობი შეცდომა';
+
+      for (const model of queue) {
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': location.origin,
+              'X-Title': 'Besos Intellect'
+            },
+            body: JSON.stringify({ model, messages })
+          });
+          const data = await res.json();
+          const content = data?.choices?.[0]?.message?.content;
+          if (res.ok && content) {
+            return { model, content };
+          }
+          lastError = data?.error?.message || `HTTP ${res.status}`;
+        } catch (err) {
+          lastError = err.message;
+        }
+      }
+      throw new Error(lastError);
+    }
+
+    clearBtn.addEventListener('click', () => {
+      chatEl.innerHTML = '';
+      addMsg('step', 'სისტემა', 'ჩატი გასუფთავდა.');
+    });
+
+    sendBtn.addEventListener('click', async () => {
+      const apiKey = keyEl.value.trim();
+      const userPrompt = promptEl.value.trim();
+      if (!apiKey) return alert('ჩასვი OpenRouter API გასაღები');
+      if (!userPrompt) return;
+
+      promptEl.value = '';
+      sendBtn.disabled = true;
+
+      addMsg('user', 'შენ', userPrompt);
+
+      const m1 = document.getElementById('m1').value;
+      const m2 = document.getElementById('m2').value;
+      const m3 = document.getElementById('m3').value;
+
+      const s1Body = addMsg('step', `ნაბიჯი 1 (${m1})`, 'იტვირთება...');
+      const s2Body = addMsg('step', `ნაბიჯი 2 (${m2})`, 'ელოდება ნაბიჯ 1-ს...');
+      const s3Body = addMsg('final', `საბოლოო პასუხი (${m3})`, 'ელოდება ჯაჭვის დასრულებას...');
+
+      try {
+        const r1 = await callModel(apiKey, m1, [
+          { role: 'system', content: 'უპასუხე მოკლედ და მკაფიოდ ქართულად.' },
+          { role: 'user', content: userPrompt }
+        ]);
+        s1Body.parentElement.querySelector('.meta').textContent = `ნაბიჯი 1 (${r1.model})`;
+        s1Body.textContent = r1.content;
+
+        const r2 = await callModel(apiKey, m2, [
+          { role: 'system', content: 'გააანალიზე წინა პასუხი, შეავსე და შეასწორე ხარვეზები ქართულად.' },
+          { role: 'user', content: `კითხვა: ${userPrompt}\n\nპირველი პასუხი:\n${r1.content}` }
+        ]);
+        s2Body.parentElement.querySelector('.meta').textContent = `ნაბიჯი 2 (${r2.model})`;
+        s2Body.textContent = r2.content;
+
+        const r3 = await callModel(apiKey, m3, [
+          { role: 'system', content: 'შეაჯამე ორივე პასუხი საუკეთესო, სტრუქტურირებულ ქართულ პასუხად.' },
+          { role: 'user', content: `კითხვა: ${userPrompt}\n\nვერსია 1:\n${r1.content}\n\nვერსია 2:\n${r2.content}` }
+        ]);
+        s3Body.parentElement.querySelector('.meta').textContent = `საბოლოო პასუხი (${r3.model})`;
+        s3Body.textContent = r3.content;
+      } catch (err) {
+        s3Body.textContent = `შეცდომა: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
