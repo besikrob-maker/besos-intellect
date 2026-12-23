@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ბესოს ინტელექტი</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input, textarea, button { font-size: 15px; border-radius: 8px; border: 1px solid #334155; padding: 10px; }
+    input, textarea { background: #1e293b; color: #f8fafc; width: 100%; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; padding: 10px 16px; }
+    #log { background: #1e293b; border-radius: 10px; padding: 14px; min-height: 220px; white-space: pre-wrap; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h2>ბესოს ინტელექტი</h2>
+  <div class="row">
+    <input id="key" type="password" placeholder="ჩასვი OpenRouter API გასაღები (sk-or-...)" />
+  </div>
+  <div id="log">მზადაა. ჩაწერე შეტყობინება ქვემოთ.</div>
+  <div class="row">
+    <textarea id="msg" rows="2" placeholder="დაწერე შეტყობინება..."></textarea>
+    <button id="send">გაგზავნა</button>
+  </div>
+  <script>
+    const log = document.getElementById('log');
+    const messages = [{ role: 'system', content: 'უპასუხე მოკლედ და გასაგებად ქართულად.' }];
+    document.getElementById('send').onclick = async () => {
+      const apiKey = document.getElementById('key').value.trim();
+      const input = document.getElementById('msg');
+      const text = input.value.trim();
+      if (!apiKey || !text) return alert('შეავსე API გასაღები და შეტყობინება.');
+      messages.push({ role: 'user', content: text });
+      log.textContent += `\n\nშენ: ${text}`;
+      input.value = '';
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'openai/gpt-4o-mini', messages })
+      });
+      const data = await res.json();
+      const reply = data.choices?.[0]?.message?.content || JSON.stringify(data);
+      messages.push({ role: 'assistant', content: reply });
+      log.textContent += `\nAI: ${reply}`;
+    };
+  </script>
+</body>
+</html>
