@@ -22,9 +22,11 @@ def timestamp(value, where):
     if not isinstance(value, str):
         fail(where + " must be an ISO date-time string")
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         fail(where + " is not a valid ISO date-time")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        fail(where + " must include a timezone")
 
 def string_list(value, where, max_length):
     if not isinstance(value, list):
@@ -46,7 +48,7 @@ def validate_record(r, index):
         fail(where + " has unsupported fields: " + ", ".join(sorted(extra)))
     if not isinstance(r["id"], str) or not r["id"].strip() or len(r["id"]) > 128:
         fail(where + ".id is invalid")
-    if r["schemaVersion"] != 1:
+    if type(r["schemaVersion"]) is not int or r["schemaVersion"] != 1:
         fail(where + ".schemaVersion must be 1")
     if r["type"] not in KINDS or r["status"] not in STATUSES or r["provenance"] not in PROVENANCE:
         fail(where + " has an unsupported type, status, or provenance")
@@ -95,17 +97,21 @@ def main():
     records = payload.get("records") if isinstance(payload, dict) else payload
     if not isinstance(records, list):
         fail("input must be an array or an object with a records array")
-    ids = set()
+    ids = {}
     for i, record in enumerate(records):
         validate_record(record, i)
         if record["id"] in ids:
             fail("duplicate record id: " + record["id"])
-        ids.add(record["id"])
+        ids[record["id"]] = record
     for i, record in enumerate(records):
-        for field in ("evidenceIds", "relationIds"):
-            for target in record.get(field, []):
-                if target not in ids:
-                    fail("records[" + str(i) + "]." + field + " references missing id: " + target)
+        for target in record.get("evidenceIds", []):
+            if target not in ids:
+                fail("records[" + str(i) + "].evidenceIds references missing id: " + target)
+            if ids[target]["type"] != "source":
+                fail("records[" + str(i) + "].evidenceIds must reference source records: " + target)
+        for target in record.get("relationIds", []):
+            if target not in ids:
+                fail("records[" + str(i) + "].relationIds references missing id: " + target)
     print("PASS: " + str(len(records)) + " knowledge record(s); IDs and references are valid.")
 
 if __name__ == "__main__":
