@@ -2,51 +2,50 @@
 
 ## Current implementation inspected
 
-The Android HTML application currently stores knowledge locally in the browser under the storage key `besos_ai_knowledge_v1`. The value is a JSON array, capped at 500 records. The portable backup uses format `besos-ai-backup`, version 3, and includes the `knowledge` array. API keys are intentionally not restored by the backup importer.
+The Android HTML application stores knowledge locally in the browser under `besos_ai_knowledge_v1`. The value is a JSON array capped at 500 records. The portable backup uses format `besos-ai-backup`, version 3, and includes the `knowledge` array. API keys are intentionally not restored by the backup importer.
 
-The current record shape is legacy and must not be silently rewritten in place. Typical fields observed in the app:
+Typical legacy fields are `id`, `sessionId`, `savedAt`, `updatedAt`, `question`, `content`, `category`, `trust`, `reviewStatus`, `source`, `evidence`, `revisions`, `learning`, `factCheckStatus`, and `tokens`. Evidence entries contain `title`, `url`, `checkedAt`, and `method`; revision entries contain `at`, `action`, `note`, `trust`, `reviewStatus`, and `content`; learning entries contain `at`, `kind`, and `note`.
 
-- `id`, `sessionId`, `savedAt`, `updatedAt`
-- `question`, `content`, `category`, `trust`, `reviewStatus`
-- `source`, `evidence`, `revisions`, `learning`
-- `factCheckStatus`, `tokens`
+## Reversible migration utility
 
-Evidence entries currently contain `title`, `url`, `checkedAt`, and `method`. Revision entries contain `at`, `action`, `note`, `trust`, `reviewStatus`, and `content`. Learning entries contain `at`, `kind`, and `note`.
+The first migration utility is `scripts/migrate_v57_knowledge.py`. It accepts either the V5.7 knowledge array or the full version-3 backup JSON and writes a separate JSON file. It does not change browser storage or import anything into the live app.
 
-## Mapping to the normalized record schema
+```bash
+python scripts/migrate_v57_knowledge.py v57-backup.json converted-knowledge.json
+python scripts/validate-knowledge.py converted-knowledge.json
+```
 
-| V5.7 field | Normalized field | Migration rule |
+The converted file contains:
+- `records`: normalized v1 records.
+- `migrationReport`: record counts and warnings.
+- `legacyBackup`: an exact copy of the original V5.7 knowledge array for rollback and audit.
+
+A source record is created for each distinct valid HTTP(S) evidence URL. Claims link to those source IDs. URLs are not treated as proof that a claim is correct. Every migrated claim starts as `unverified`, even if V5.7 displayed a verified label; this avoids upgrading trust without claim-level review.
+
+Legacy revision and learning events are transferred into normalized history. If normalized field limits are exceeded, the report warns and the untouched original remains in `legacyBackup`. Invalid or timezone-free dates are replaced in the normalized representation and reported; the original timestamp remains in the legacy copy.
+
+## Mapping and preservation
+
+| V5.7 field | Normalized field | Rule |
 |---|---|---|
-| `id` | `id` | Convert to a stable string; preserve original ID in migration metadata if needed. |
-| `question` | `title` | Preserve the question as the record title. |
-| `content` | `content` | Preserve verbatim; do not truncate or merge automatically. |
-| `category` | `topics` | Convert to a one-item topic array. |
-| `trust` | `status` | Map only known labels; unknown labels become `unverified`. |
-| `evidence[]` | source records + `evidenceIds` | Create a separate source record per distinct valid HTTP(S) URL, then link the claim to those IDs. |
-| `savedAt` | `createdAt` | Use as creation time when valid and timezone-aware; otherwise migration must flag the record. |
-| `updatedAt` | `updatedAt` | Preserve when valid and timezone-aware; otherwise flag. |
-| `revisions[]` | `history[]` | Preserve each event and its previous content in a reversible migration representation. |
-| `learning[]` | migration extension / history | Do not discard user corrections or usefulness feedback; retain in a separate migration field until the normalized schema supports it. |
-| `sessionId`, `source`, `factCheckStatus`, `tokens`, `reviewStatus` | migration metadata | Preserve as metadata; do not pretend these fields are normalized evidence. |
-
-## Trust mapping
-
-- `გადამოწმებული` must **not** automatically become `verified`. Existing entries can have links attached without claim-by-claim verification. A record may become `verified` only after a human-reviewed evidence process confirms that the evidence supports the claim.
-- `ნაწილობრივ გადამოწმებული` maps to `partially_verified` only when the migration retains the review caveat; otherwise map to `unverified`.
-- `ვარაუდი` maps to `hypothesis` type with `unverified` status, unless the content is clearly a different record type.
-- `შეუმოწმებელი` and unknown values map to `unverified`.
+| `id` | `id` | Converted to a unique string ID. |
+| `question` | `title` | Preserved as the title (bounded to schema length). |
+| `content` | `content` | Preserved up to schema limit; full original remains in `legacyBackup`. |
+| `category` | `topics` | Converted to a one-item topic array. |
+| `evidence[]` | source records + `evidenceIds` | One source record per distinct valid HTTP(S) URL. |
+| `savedAt`, `updatedAt` | `createdAt`, `updatedAt` | Preserved if timezone-aware; otherwise warning and fallback. |
+| `revisions[]`, `learning[]` | `history[]` | Transferred as revision/learning events. |
+| Remaining legacy fields | `legacyBackup` | Retained exactly in the reversible original array. |
 
 ## Safe migration requirements
 
 1. Export and preserve the original V5.7 JSON backup before conversion.
 2. Never overwrite the existing localStorage array during the first migration pass.
-3. Produce a separate converted JSON file and a migration report.
-4. Keep source URLs as source records; a URL's presence is not proof that it supports the claim.
-5. Keep user corrections and learning events; do not treat them as model training.
-6. Detect duplicate URLs and IDs deterministically.
-7. Validate every converted record and all evidence references before offering import.
-8. Provide a rollback path that restores the original backup unchanged.
+3. Convert to a separate file and inspect the migration report.
+4. Validate every normalized record and evidence reference before offering import.
+5. Keep the original `legacyBackup` until a verified rollback and restore process exists.
+6. Do not equate user feedback with model-weight training.
 
 ## Current implementation gap
 
-The normalized JSON schema and validator are a foundation for future portability and integrity checks. They are **not yet wired into the V5.7 browser application**, and no automatic migration has been performed. The application remains on its existing local format until a tested, reversible migration is implemented.
+The utility and tests are now in the repository, but they are **not wired into the V5.7 browser application**. No user's local knowledge has been migrated or altered. A later integration must add a preview, validation, explicit confirmation, and rollback before it can write to localStorage.
