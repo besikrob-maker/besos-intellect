@@ -51,7 +51,9 @@ def safe_url(value):
 
 def migrate(payload):
     if isinstance(payload, dict) and payload.get("format") == "besos-ai-backup":
-        legacy = payload.get("knowledge", [])
+        if "knowledge" not in payload or not isinstance(payload["knowledge"], list):
+            raise ValueError("besos-ai-backup must contain a knowledge array")
+        legacy = payload["knowledge"]
     else:
         legacy = payload
     if not isinstance(legacy, list):
