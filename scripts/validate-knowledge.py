@@ -63,7 +63,9 @@ def validate_record(r, index):
         if not isinstance(r[key], str) or not r[key].strip() or len(r[key]) > limit:
             fail(where + "." + key + " is invalid")
     string_list(r["topics"], where + ".topics", 100)
-    for key in ("entities", "evidenceIds", "relationIds"):
+    if "entities" in r:
+        string_list(r["entities"], where + ".entities", 200)
+    for key in ("evidenceIds", "relationIds"):
         if key in r:
             string_list(r[key], where + "." + key, 2000)
     timestamp(r["createdAt"], where + ".createdAt")
