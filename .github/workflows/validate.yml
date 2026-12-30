@@ -26,3 +26,7 @@ jobs:
           node-version: "22"
       - name: Validate HTML and inline JavaScript
         run: python scripts/validate-html.py
+      - name: Validate knowledge schema JSON
+        run: python -m json.tool schemas/knowledge-record.schema.json > /dev/null
+      - name: Test knowledge validator
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
