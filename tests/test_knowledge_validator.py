@@ -25,35 +25,29 @@ class ValidatorTests(unittest.TestCase):
     def run_validator(self, records):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "export.json"
-            path.write_text(json.dumps({"records": records}), encoding="utf-8")
-            return subprocess.run(
-                [sys.executable, str(VALIDATOR), str(path)],
-                text=True, capture_output=True
-            )
+            path.write_text(json.dumps({"records": records}, allow_nan=True), encoding="utf-8")
+            return subprocess.run([sys.executable, str(VALIDATOR), str(path)], text=True, capture_output=True)
+
+    def assert_clean_failure(self, result, expected):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(expected, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_valid_record(self):
         result = self.run_validator([record()])
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_duplicate_ids_rejected(self):
-        result = self.run_validator([record(), record()])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("duplicate record id", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(), record()]), "duplicate record id")
 
     def test_missing_relation_rejected(self):
-        result = self.run_validator([record(relationIds=["missing"])])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("references missing id", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(relationIds=["missing"])]), "references missing id")
 
     def test_verified_without_evidence_rejected(self):
-        result = self.run_validator([record(status="verified")])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("without evidenceIds", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(status="verified")]), "without evidenceIds")
 
     def test_source_requires_http_url(self):
-        result = self.run_validator([record(type="source", url="javascript:alert(1)")])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("valid HTTP(S) url", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(type="source", url="javascript:alert(1)")]), "valid HTTP(S) url")
 
     def test_valid_source_and_evidence_link(self):
         source = record("s1", type="source", url="https://example.org/source")
@@ -62,21 +56,27 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_evidence_cannot_reference_non_source(self):
-        claim = record("c1", status="verified", evidenceIds=["c2"])
-        other = record("c2")
-        result = self.run_validator([claim, other])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("must reference source records", result.stderr)
+        claim, other = record("c1", status="verified", evidenceIds=["c2"]), record("c2")
+        self.assert_clean_failure(self.run_validator([claim, other]), "must reference source records")
 
     def test_timezone_required(self):
-        result = self.run_validator([record(createdAt="2026-12-31T00:00:00")])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("must include a timezone", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(createdAt="2026-12-31T00:00:00")]), "must include a timezone")
 
     def test_boolean_schema_version_rejected(self):
-        result = self.run_validator([record(schemaVersion=True)])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("schemaVersion must be 1", result.stderr)
+        self.assert_clean_failure(self.run_validator([record(schemaVersion=True)]), "schemaVersion must be 1")
+
+    def test_array_type_rejected_without_traceback(self):
+        self.assert_clean_failure(self.run_validator([record(type=[])]), "type has an unsupported value")
+
+    def test_nan_confidence_rejected(self):
+        self.assert_clean_failure(self.run_validator([record(confidence=float("nan"))]), "finite number")
+
+    def test_bad_history_action_rejected_without_traceback(self):
+        event = {"at": NOW, "action": [], "reason": "test"}
+        self.assert_clean_failure(self.run_validator([record(history=[event])]), "unsupported action")
+
+    def test_non_source_url_rejected(self):
+        self.assert_clean_failure(self.run_validator([record(url="javascript:alert(1)")]), "url must be a valid HTTP(S) url")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
