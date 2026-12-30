@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate a JSON knowledge-base export without third-party dependencies."""
 import json
+import math
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -9,14 +10,17 @@ from urllib.parse import urlparse
 KINDS = {"claim", "source", "hypothesis", "preference", "decision", "correction", "question"}
 STATUSES = {"unverified", "partially_verified", "verified", "disputed", "rejected", "expired"}
 PROVENANCE = {"user", "source", "assistant", "import"}
+ACTIONS = {"created", "updated", "verified", "disputed", "corrected", "expired"}
 REQUIRED = {"id", "schemaVersion", "type", "title", "content", "topics",
             "createdAt", "updatedAt", "status", "provenance"}
 OPTIONAL = {"url", "entities", "lastReviewedAt", "confidence", "evidenceIds",
             "relationIds", "history"}
 ALLOWED = REQUIRED | OPTIONAL
 
+
 def fail(message):
     raise SystemExit("FAIL: " + message)
+
 
 def timestamp(value, where):
     if not isinstance(value, str):
@@ -28,6 +32,7 @@ def timestamp(value, where):
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         fail(where + " must include a timezone")
 
+
 def string_list(value, where, max_length):
     if not isinstance(value, list):
         fail(where + " must be an array")
@@ -35,6 +40,7 @@ def string_list(value, where, max_length):
         fail(where + " contains an invalid string")
     if len(value) != len(set(value)):
         fail(where + " contains duplicates")
+
 
 def validate_record(r, index):
     where = "records[" + str(index) + "]"
@@ -50,8 +56,9 @@ def validate_record(r, index):
         fail(where + ".id is invalid")
     if type(r["schemaVersion"]) is not int or r["schemaVersion"] != 1:
         fail(where + ".schemaVersion must be 1")
-    if r["type"] not in KINDS or r["status"] not in STATUSES or r["provenance"] not in PROVENANCE:
-        fail(where + " has an unsupported type, status, or provenance")
+    for key, allowed in (("type", KINDS), ("status", STATUSES), ("provenance", PROVENANCE)):
+        if not isinstance(r[key], str) or r[key] not in allowed:
+            fail(where + "." + key + " has an unsupported value")
     for key, limit in (("title", 300), ("content", 20000)):
         if not isinstance(r[key], str) or not r[key].strip() or len(r[key]) > limit:
             fail(where + "." + key + " is invalid")
@@ -63,28 +70,42 @@ def validate_record(r, index):
     timestamp(r["updatedAt"], where + ".updatedAt")
     if "lastReviewedAt" in r and r["lastReviewedAt"] is not None:
         timestamp(r["lastReviewedAt"], where + ".lastReviewedAt")
-    if "confidence" in r and (isinstance(r["confidence"], bool) or
-            not isinstance(r["confidence"], (int, float)) or not 0 <= r["confidence"] <= 1):
-        fail(where + ".confidence must be between 0 and 1")
+    if "confidence" in r:
+        value = r["confidence"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+            fail(where + ".confidence must be a finite number between 0 and 1")
     if r["status"] == "verified" and not r.get("evidenceIds"):
         fail(where + " cannot be verified without evidenceIds")
     if r["type"] == "source":
-        u = urlparse(r.get("url", ""))
-        if u.scheme not in {"http", "https"} or not u.netloc:
+        url = r.get("url")
+        if not isinstance(url, str):
             fail(where + " source requires a valid HTTP(S) url")
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            fail(where + " source requires a valid HTTP(S) url")
+    elif "url" in r:
+        if not isinstance(r["url"], str):
+            fail(where + ".url must be a string")
+        parsed = urlparse(r["url"])
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            fail(where + ".url must be a valid HTTP(S) url")
     if "history" in r:
         if not isinstance(r["history"], list):
             fail(where + ".history must be an array")
         for j, event in enumerate(r["history"]):
+            event_where = where + ".history[" + str(j) + "]"
             if not isinstance(event, dict) or not {"at", "action", "reason"} <= event.keys():
-                fail(where + ".history[" + str(j) + "] is incomplete")
+                fail(event_where + " is incomplete")
             if event.keys() - {"at", "action", "reason", "previousContent"}:
-                fail(where + ".history contains unsupported fields")
-            timestamp(event["at"], where + ".history[" + str(j) + "].at")
-            if event["action"] not in {"created", "updated", "verified", "disputed", "corrected", "expired"}:
-                fail(where + ".history has an unsupported action")
-            if not isinstance(event["reason"], str) or not event["reason"].strip():
-                fail(where + ".history reason is empty")
+                fail(event_where + " has unsupported fields")
+            timestamp(event["at"], event_where + ".at")
+            if not isinstance(event["action"], str) or event["action"] not in ACTIONS:
+                fail(event_where + " has an unsupported action")
+            if not isinstance(event["reason"], str) or not event["reason"].strip() or len(event["reason"]) > 2000:
+                fail(event_where + ".reason is invalid")
+            if "previousContent" in event and (not isinstance(event["previousContent"], str) or len(event["previousContent"]) > 20000):
+                fail(event_where + ".previousContent is invalid")
+
 
 def main():
     if len(sys.argv) != 2:
@@ -113,6 +134,7 @@ def main():
             if target not in ids:
                 fail("records[" + str(i) + "].relationIds references missing id: " + target)
     print("PASS: " + str(len(records)) + " knowledge record(s); IDs and references are valid.")
+
 
 if __name__ == "__main__":
     main()
