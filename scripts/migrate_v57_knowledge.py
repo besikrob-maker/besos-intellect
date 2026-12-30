@@ -99,6 +99,8 @@ def migrate(payload):
         content = str(item.get("content") or item.get("question") or "Imported legacy record.").strip()
         if not content:
             content = "Imported legacy record; original data retained in legacyBackup."
+        if len(content) > 20000:
+            warnings.append(f"{raw_id}: normalized content limited to 20000 characters; complete original retained in legacyBackup")
         content = content[:20000]
         created = parse_time(item.get("savedAt"), now, warnings, f"legacy record {index} savedAt")
         updated = parse_time(item.get("updatedAt"), created, warnings, f"legacy record {index} updatedAt")
@@ -130,7 +132,10 @@ def migrate(payload):
             kind = str(learning.get("kind") or "legacy learning")[:100]
             note = str(learning.get("note") or "")[:1800]
             history.append({"at": at, "action": "updated", "reason": f"V5.7 learning event — {kind}: {note}"[:2000]})
-        history = sorted(history, key=lambda x: x["at"])[-100:]
+        history = sorted(history, key=lambda x: x["at"])
+        if len(history) > 100:
+            warnings.append(f"{raw_id}: normalized history limited to latest 100 events; complete original retained in legacyBackup")
+            history = history[-100:]
         if not history:
             history = [{"at": created, "action": "created", "reason": "Imported from V5.7 local knowledge base; original record retained in legacyBackup."}]
 
