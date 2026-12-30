@@ -61,5 +61,22 @@ class ValidatorTests(unittest.TestCase):
         result = self.run_validator([source, claim])
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_evidence_cannot_reference_non_source(self):
+        claim = record("c1", status="verified", evidenceIds=["c2"])
+        other = record("c2")
+        result = self.run_validator([claim, other])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must reference source records", result.stderr)
+
+    def test_timezone_required(self):
+        result = self.run_validator([record(createdAt="2026-12-31T00:00:00")])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must include a timezone", result.stderr)
+
+    def test_boolean_schema_version_rejected(self):
+        result = self.run_validator([record(schemaVersion=True)])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("schemaVersion must be 1", result.stderr)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
