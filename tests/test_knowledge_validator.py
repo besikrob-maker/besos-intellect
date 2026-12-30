@@ -78,5 +78,8 @@ class ValidatorTests(unittest.TestCase):
     def test_non_source_url_rejected(self):
         self.assert_clean_failure(self.run_validator([record(url="javascript:alert(1)")]), "url must be a valid HTTP(S) url")
 
+    def test_entity_length_matches_schema_limit(self):
+        self.assert_clean_failure(self.run_validator([record(entities=["x" * 201])]), "entities contains an invalid string")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
