@@ -48,5 +48,28 @@ class MigrationTests(unittest.TestCase):
         records = m.migrate(legacy)["records"]
         self.assertEqual(len({x["id"] for x in records}), 2)
 
+    def test_backup_missing_knowledge_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "must contain a knowledge array"):
+            m.migrate({"format": "besos-ai-backup", "version": 3})
+
+    def test_backup_non_array_knowledge_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "must contain a knowledge array"):
+            m.migrate({"format": "besos-ai-backup", "version": 3, "knowledge": {}})
+
+    def test_migrated_records_pass_repository_validator(self):
+        import json, subprocess, sys, tempfile
+        legacy = [{"id": "claim-1", "question": "Question", "content": "Answer",
+                   "savedAt": "2026-01-01T00:00:00Z",
+                   "evidence": [{"title": "Source", "url": "https://example.org/evidence"}],
+                   "revisions": [{"at": "2026-01-02T00:00:00Z", "note": "Updated", "content": "Old answer"}],
+                   "learning": [{"at": "2026-01-03T00:00:00Z", "kind": "correction", "note": "Corrected"}]}]
+        migrated = m.migrate(legacy)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "converted.json"
+            path.write_text(json.dumps(migrated, ensure_ascii=False), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(ROOT / "scripts" / "validate-knowledge.py"), str(path)], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PASS:", result.stdout)
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
