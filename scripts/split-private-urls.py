@@ -36,14 +36,12 @@ def main():
     parser.add_argument("output", help="sanitized knowledge export JSON")
     parser.add_argument("--secrets", default="knowledge-private-urls.local.json",
                         help="local secrets file (default: %(default)s)")
-    parser.add_argument("--overwrite-secrets", action="store_true",
-                        help="allow replacing an existing secrets file")
     args = parser.parse_args()
     source, output, secrets_path = Path(args.input), Path(args.output), Path(args.secrets)
     if output.resolve() == secrets_path.resolve():
         parser.error("output and secrets paths must be different")
-    if secrets_path.exists() and not args.overwrite_secrets:
-        parser.error("secrets file already exists; use --overwrite-secrets only after backing it up")
+    if secrets_path.exists():
+        parser.error("secrets file already exists; move or back it up manually before exporting")
     try:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
