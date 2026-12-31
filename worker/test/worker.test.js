@@ -201,6 +201,33 @@ test("disabled worker makes no model request", async () => {
   assert.deepEqual(result, { status: "disabled" });
 });
 
+test("disabled, missing topics, and missing feeds update the visible status without replacing research", async () => {
+  const time = Date.UTC(2026, 11, 31, 5);
+  const kv = new MemoryKV();
+  await kv.put("research:latest", "previous-good-result");
+
+  assert.deepEqual(await runResearch({ RESEARCH_ENABLED: "false", RESEARCH_KV: kv }, time), {
+    status: "disabled"
+  });
+  assert.equal(JSON.parse(await kv.get("research:last-status")).status, "disabled");
+
+  await kv.put("research:topics", JSON.stringify([]));
+  assert.equal((await runResearch({
+    RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash"
+  }, time)).status, "no_topics");
+  assert.equal(JSON.parse(await kv.get("research:last-status")).status, "no_topics");
+
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify([]));
+  assert.equal((await runResearch({
+    RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash"
+  }, time)).status, "no_feeds");
+  assert.equal(JSON.parse(await kv.get("research:last-status")).status, "no_feeds");
+  assert.equal(await kv.get("research:latest"), "previous-good-result");
+});
+
 test("feed fetch does not follow redirects to unapproved hosts", async () => {
   const kv = new MemoryKV();
   await kv.put("research:topics", JSON.stringify(["AI"]));
