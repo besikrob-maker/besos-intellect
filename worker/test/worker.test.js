@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { readTopics, readFeeds, parseFeed, runResearch, safeModel } from "../src/index.js";
+import worker, { readTopics, readFeeds, parseFeed, readBoundedText, runResearch, safeModel } from "../src/index.js";
 
 class MemoryKV {
   data = new Map();
@@ -84,6 +84,25 @@ test("RSS parser extracts source metadata", () => {
   assert.equal(entries[0].title, "AI market");
   assert.equal(entries[0].url, "https://example.org/story");
   assert.match(entries[0].summary, /Useful/);
+});
+
+test("feed response body is bounded by streamed byte size", async () => {
+  const small = new Response("ქართული ტექსტი");
+  assert.equal(await readBoundedText(small, 100), "ქართული ტექსტი");
+
+  const largeBody = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(1000001));
+      controller.close();
+    }
+  });
+  const large = new Response(largeBody);
+  assert.equal(await readBoundedText(large, 1000000), null);
+
+  const declaredLarge = new Response("not-read", {
+    headers: { "content-length": "1000001" }
+  });
+  assert.equal(await readBoundedText(declaredLarge, 1000000), null);
 });
 
 test("feed URLs require HTTPS and an allowlisted hostname", async () => {
