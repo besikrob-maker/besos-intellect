@@ -26,6 +26,11 @@ test("preflight accepts a complete safe configuration while research remains dis
   assert.ok(result.warnings.some(x => x.includes("Worker Secret")));
 });
 
+test("preflight accepts local file origin only with an explicit warning", () => {
+  const result = validateWorkerConfig(validConfig.replace("https://besikrob-maker.github.io", "null"));
+  assert.equal(result.ok, true);
+  assert.ok(result.warnings.some(x => x.includes("opaque local-file origins")));
+});
 test("preflight blocks placeholder KV ID and missing app origin", () => {
   const broken = validConfig
     .replace("0123456789abcdef0123456789abcdef", "REPLACE_WITH_KV_NAMESPACE_ID")
@@ -65,5 +70,5 @@ test("preflight CLI executes and blocks the repository placeholder configuration
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Worker configuration preflight: BLOCKED/);
   assert.match(result.stderr, /namespace ID is missing or still a placeholder/);
-  assert.match(result.stderr, /APP_ORIGIN must be a non-empty HTTPS origin/);
+  assert.match(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
 });
