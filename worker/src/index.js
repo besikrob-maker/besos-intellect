@@ -287,16 +287,30 @@ async function runResearch(env, scheduledTime) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") {
+    const origin = request.headers.get("Origin");
+    const allowedOrigin = Boolean(env.APP_ORIGIN && origin === env.APP_ORIGIN);
+    if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
+    const corsHeaders = {
+      "access-control-allow-origin": env.APP_ORIGIN || "",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type",
+      "access-control-max-age": "600",
+      "cache-control": "no-store",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+    };
+    if (url.pathname === "/health") {
+      if (request.method === "OPTIONS") {
+        if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+      if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
       const enabled = env.RESEARCH_ENABLED === "true";
       const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL));
-      return response({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured });
+      const headers = { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store" };
+      if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
+      return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
     if (url.pathname !== "/api/latest") return response({ error: "not_found" }, 404);
-
-    const origin = request.headers.get("Origin");
-    const allowedOrigin = env.APP_ORIGIN && origin === env.APP_ORIGIN;
-    if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
     if (request.method === "OPTIONS") {
       if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
       return new Response(null, {
