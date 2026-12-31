@@ -201,6 +201,35 @@ test("disabled worker makes no model request", async () => {
   assert.deepEqual(result, { status: "disabled" });
 });
 
+test("feed fetch does not follow redirects to unapproved hosts", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async url => {
+    requested.push(String(url));
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://unapproved.example/steal" }
+    });
+  };
+  try {
+    const result = await runResearch({
+      RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      ALLOWED_FEED_HOSTS: "news.google.com"
+    }, Date.UTC(2026, 11, 31));
+    assert.equal(result.status, "no_feed_entries");
+    assert.deepEqual(requested, ["https://news.google.com/rss"]);
+    const status = JSON.parse(await kv.get("research:last-status"));
+    assert.deepEqual(status.feedErrors, [{
+      feed: "https://news.google.com/rss",
+      status: 302
+    }]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("quota response does not overwrite last successful result", async () => {
   const kv = new MemoryKV();
   await kv.put("research:topics", JSON.stringify(["AI"]));
