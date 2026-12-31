@@ -1138,6 +1138,17 @@
           </div>
         </div>
 
+
+        <div class="provider-card" id="research-worker-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong>🔬 ფონური კვლევის კავშირი</strong>
+            <span class="badge off" id="research-worker-status">არ არის დაყენებული</span>
+          </div>
+          <label class="field-label" for="research-worker-url">Cloudflare Worker-ის HTTPS მისამართი</label>
+          <input class="input" id="research-worker-url" type="url" inputmode="url" placeholder="https://besos-intellect-research.…workers.dev" autocomplete="url" />
+          <div class="btn-row"><button class="btn sm" id="btn-test-research-worker" type="button">🔄 კავშირის შემოწმება და კვლევის მიღება</button></div>
+          <div class="hint" id="research-worker-result" aria-live="polite">მისამართის დამატების შემდეგ აქ გამოჩნდება Worker-ის სტატუსი და ბოლო კვლევა. file:// რეჟიმში ბრაუზერის უსაფრთხოების შეზღუდვამ შეიძლება კავშირი დაბლოკოს; საჭიროა HTTPS აპის მისამართი და Worker-ში იგივე APP_ORIGIN.</div>
+        </div>
         <div class="hint" style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:12px 0;">
           <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
             <input id="auto-fallback" type="checkbox" style="width:18px;height:18px;margin-top:2px;" />
@@ -1369,6 +1380,7 @@
             geminiModel: parsed.geminiModel || 'gemini-3.8-flash',
             webFactCheck: parsed.webFactCheck !== false,
             autoFallback: parsed.autoFallback !== false,
+            researchWorkerUrl: (parsed.researchWorkerUrl || '').trim(),
             metaProvider: parsed.metaProvider || 'groq',
             metaKey: (parsed.metaKey || '').trim(),
             metaModel: parsed.metaProvider === 'openrouter'
@@ -1381,6 +1393,7 @@
             geminiModel: 'gemini-3.8-flash',
             webFactCheck: true,
             autoFallback: true,
+            researchWorkerUrl: '',
             metaProvider: 'groq',
             metaKey: '',
             metaModel: 'openai/gpt-oss-120b'
@@ -1434,6 +1447,7 @@
         config.geminiModel = $('#model-gemini').value || config.geminiModel;
         config.webFactCheck = $('#web-fact-check').checked;
         config.autoFallback = $('#auto-fallback').checked;
+        config.researchWorkerUrl = $('#research-worker-url').value.trim().replace(/\\/+$/, '');
         config.metaProvider = $('#provider-meta').value;
         config.metaKey = $('#key-meta').value.trim();
         config.metaModel = $('#model-meta').value || config.metaModel;
@@ -2769,6 +2783,9 @@ ${critiquesDump || 'არ არის'}
         $('#model-gemini').value = config.geminiModel;
         $('#web-fact-check').checked = config.webFactCheck !== false;
         $('#auto-fallback').checked = config.autoFallback !== false;
+        $('#research-worker-url').value = config.researchWorkerUrl || '';
+        $('#research-worker-status').className = `badge ${config.researchWorkerUrl ? 'wait' : 'off'}`;
+        $('#research-worker-status').textContent = config.researchWorkerUrl ? 'მისამართი შენახულია' : 'არ არის დაყენებული';
 
         $('#provider-meta').value = config.metaProvider;
         $('#key-meta').value = config.metaKey;
@@ -2799,6 +2816,37 @@ ${critiquesDump || 'არ არის'}
         $('#cfg-status-meta').textContent = mOk ? 'გასაღები შეყვანილია' : 'გათიშულია';
       }
 
+      async function testResearchWorker() {
+        const input = $('#research-worker-url');
+        const badge = $('#research-worker-status');
+        const output = $('#research-worker-result');
+        const raw = input.value.trim().replace(/\\/+$/, '');
+        let base;
+        try { base = new URL(raw); } catch {}
+        if (!base || base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
+          badge.className = 'badge off'; badge.textContent = 'არასწორი მისამართი';
+          output.textContent = 'შეიყვანეთ Worker-ის სრული HTTPS origin, ბილიკისა და დამატებითი პარამეტრების გარეშე.'; return;
+        }
+        badge.className = 'badge wait'; badge.textContent = 'მოწმდება...'; output.textContent = 'Worker-ს ვუკავშირდები...';
+        try {
+          const hr = await fetchWithTimeout(base.origin + '/health', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' }, 12000);
+          const health = await hr.json();
+          if (!hr.ok || health?.status !== 'ok') throw new Error(health?.error || ('Health HTTP ' + hr.status));
+          const rr = await fetchWithTimeout(base.origin + '/api/latest', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' }, 12000);
+          const latest = await rr.json();
+          if (!rr.ok) throw new Error(latest?.error || ('Latest HTTP ' + rr.status));
+          config.researchWorkerUrl = base.origin; saveConfig();
+          badge.className = health.researchEnabled && health.configured ? 'badge ok' : 'badge wait';
+          badge.textContent = health.researchEnabled ? (health.configured ? 'დაკავშირებულია' : 'კონფიგურაცია აკლია') : 'დაკავშირებულია — კვლევა გამორთულია';
+          const record = latest?.result; const status = latest?.status?.status || 'უცნობია';
+          if (record && typeof record.analysis === 'string') {
+            output.textContent = 'Worker: ' + (health.mode || 'unknown') + '\\nბოლო სტატუსი: ' + status + '\\nკვლევის დრო: ' + (record.generatedAt || 'მითითებული არ არის') + '\\nმოდელი: ' + (record.model || 'უცნობია') + '\\nწყაროების რაოდენობა: ' + (Array.isArray(record.sources) ? record.sources.length : 0) + '\\n\\n' + record.analysis;
+          } else { output.textContent = 'Worker პასუხობს.\\nრეჟიმი: ' + (health.mode || 'unknown') + '\\nბოლო სტატუსი: ' + status + '\\nკვლევა ჯერ არ არის შენახული.'; }
+        } catch (error) {
+          badge.className = 'badge off'; badge.textContent = 'კავშირი ვერ შედგა';
+          output.textContent = 'კავშირი ვერ შედგა: ' + String(error?.message || error).slice(0, 260) + '. შეამოწმეთ HTTPS მისამართი, APP_ORIGIN/CORS და Worker-ის განთავსება.';
+        }
+      }
       async function testGeminiModels() {
         const key = $('#key-gemini').value.trim();
         const badge = $('#cfg-status-gemini');
@@ -3764,6 +3812,7 @@ ${corpus}`;
       $('#btn-open-setup-banner').addEventListener('click', openSettingsModal);
       $('#btn-close-settings').addEventListener('click', () => $('#modal-settings').classList.remove('open'));
       $('#btn-test-gemini').addEventListener('click', testGeminiModels);
+      $('#btn-test-research-worker').addEventListener('click', testResearchWorker);
       $('#btn-test-meta').addEventListener('click', testMetaModels);
 
       $('#provider-meta').addEventListener('change', (e) => {
