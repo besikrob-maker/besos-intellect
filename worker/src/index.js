@@ -99,7 +99,15 @@ function parseFeed(xml, feedUrl) {
     const title = tagValue(block, "title");
     const description = tagValue(block, "description") || tagValue(block, "summary") || tagValue(block, "content");
     const date = tagValue(block, "pubDate") || tagValue(block, "published") || tagValue(block, "updated");
-    const href = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1];
+    const linkTags = [...block.matchAll(/<link\b([^>]*)>/gi)].map(match => {
+      const attrs = match[1];
+      const href = attrs.match(/\bhref=["']([^"']+)["']/i)?.[1];
+      const rel = attrs.match(/\brel=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      return { href, rel };
+    });
+    // Atom feeds may list rel=self before rel=alternate. Prefer the
+    // human-readable alternate link and never mistake self/enclosure for it.
+    const href = linkTags.find(link => link.href && (!link.rel || link.rel === "alternate"))?.href;
     const linkText = tagValue(block, "link");
     const rawUrl = href ? decodeXml(href) : linkText;
     let url = "";
