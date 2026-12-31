@@ -21,6 +21,24 @@ test("all JSON responses include nosniff and no-store headers", async () => {
   assert.match(missing.headers.get("cache-control"), /no-store/);
 });
 
+test("health endpoint reports runtime mode and configuration without exposing secrets", async () => {
+  const disabled = await worker.fetch(new Request("https://worker.example/health"), {});
+  assert.deepEqual(await disabled.json(), {
+    status: "ok", mode: "disabled", researchEnabled: false, configured: false
+  });
+  const enabled = await worker.fetch(new Request("https://worker.example/health"), {
+    RESEARCH_ENABLED: "true",
+    RESEARCH_KV: new MemoryKV(),
+    GEMINI_API_KEY: "never-return-this",
+    GEMINI_MODEL: "gemini-2.5-flash"
+  });
+  const body = await enabled.json();
+  assert.deepEqual(body, {
+    status: "ok", mode: "scheduled_research", researchEnabled: true, configured: true
+  });
+  assert.doesNotMatch(JSON.stringify(body), /never-return-this/);
+});
+
 test("latest endpoint returns only stored research with configured CORS origin", async () => {
   const kv = new MemoryKV();
   await kv.put("research:latest", JSON.stringify({ analysis: "public research only" }));

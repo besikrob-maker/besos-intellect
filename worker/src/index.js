@@ -253,7 +253,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return response({ status: "ok", mode: "scaffold", researchEnabled: env.RESEARCH_ENABLED === "true" });
+      const enabled = env.RESEARCH_ENABLED === "true";
+      const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL));
+      return response({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured });
     }
     if (url.pathname !== "/api/latest") return response({ error: "not_found" }, 404);
 
