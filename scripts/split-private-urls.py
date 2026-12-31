@@ -61,7 +61,7 @@ def main():
     except ValueError as exc:
         parser.error("cannot safely process URL: " + str(exc))
 
-    serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     if not secrets:
         try:
             output.write_text(serialized, encoding="utf-8")
@@ -82,7 +82,7 @@ def main():
             fd = None
             json.dump({"version": 1, "privateUrls": secrets}, handle,
                       ensure_ascii=False, indent=2)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         try:
