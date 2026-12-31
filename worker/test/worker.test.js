@@ -62,9 +62,9 @@ test("latest endpoint returns only stored research with configured CORS origin",
   const kv = new MemoryKV();
   await kv.put("research:latest", JSON.stringify({ analysis: "public research only" }));
   await kv.put("research:last-status", JSON.stringify({ status: "success" }));
-  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io", RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789" };
   const req = new Request("https://worker.example/api/latest", {
-    headers: { Origin: "https://besikrob-maker.github.io" }
+    headers: { Origin: "https://besikrob-maker.github.io", Authorization: "Bearer test-token-012345678901234567890123456789" }
   });
   const res = await worker.fetch(req, env);
   assert.equal(res.status, 200);
@@ -74,6 +74,30 @@ test("latest endpoint returns only stored research with configured CORS origin",
   assert.equal(body.status.status, "success");
 });
 
+test("latest endpoint requires a configured bearer token and rejects missing or wrong tokens", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789" };
+  const missing = await worker.fetch(new Request("https://worker.example/api/latest"), env);
+  assert.equal(missing.status, 401);
+  assert.deepEqual(await missing.json(), { error: "unauthorized" });
+  const wrong = await worker.fetch(new Request("https://worker.example/api/latest", {
+    headers: { Authorization: "Bearer wrong-token" }
+  }), env);
+  assert.equal(wrong.status, 401);
+  const valid = await worker.fetch(new Request("https://worker.example/api/latest", {
+    headers: { Authorization: "Bearer test-token-012345678901234567890123456789" }
+  }), env);
+  assert.equal(valid.status, 200);
+});
+
+test("latest endpoint fails closed when access token secret is missing or too short", async () => {
+  const missing = await worker.fetch(new Request("https://worker.example/api/latest"), { RESEARCH_KV: new MemoryKV() });
+  assert.equal(missing.status, 503);
+  assert.deepEqual(await missing.json(), { error: "access_not_configured" });
+  const short = await worker.fetch(new Request("https://worker.example/api/latest"), {
+    RESEARCH_KV: new MemoryKV(), RESEARCH_ACCESS_TOKEN: "too-short"
+  });
+  assert.equal(short.status, 503);
+});
 test("latest endpoint rejects unconfigured browser origins and methods", async () => {
   const kv = new MemoryKV();
   const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
@@ -113,8 +137,8 @@ test("latest endpoint disables caching and tolerates corrupt stored JSON", async
   const kv = new MemoryKV();
   await kv.put("research:latest", "{broken");
   await kv.put("research:last-status", "[]");
-  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
-  const res = await worker.fetch(new Request("https://worker.example/api/latest"), env);
+  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io", RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789" };
+  const res = await worker.fetch(new Request("https://worker.example/api/latest", { headers: { Authorization: "Bearer test-token-012345678901234567890123456789" } }), env);
   assert.equal(res.status, 200);
   assert.match(res.headers.get("cache-control"), /no-store/);
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
@@ -130,6 +154,7 @@ test("latest endpoint supports only configured CORS preflight", async () => {
   }), env);
   assert.equal(res.status, 204);
   assert.equal(res.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+  assert.match(res.headers.get("access-control-allow-headers"), /authorization/i);
   assert.match(res.headers.get("cache-control"), /no-store/);
   assert.match(res.headers.get("vary"), /Origin/);
   assert.match(res.headers.get("vary"), /Access-Control-Request-Method/);
