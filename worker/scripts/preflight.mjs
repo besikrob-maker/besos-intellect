@@ -27,7 +27,7 @@ function validHostname(host) {
 export function validateWorkerConfig(source) {
   const errors = [];
   const warnings = [
-    "GEMINI_API_KEY cannot be verified from this file; confirm it is stored as a Worker Secret.",
+    "GEMINI_API_KEY and RESEARCH_ACCESS_TOKEN cannot be verified from this file; confirm both are stored as Worker Secrets.",
     "This check does not deploy the Worker, test live services, or prove Gemini Free Tier quota is available."
   ];
 
