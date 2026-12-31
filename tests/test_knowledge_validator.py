@@ -70,13 +70,13 @@ class ValidatorTests(unittest.TestCase):
     def test_loopback_source_url_rejected(self):
         self.assert_clean_failure(
             self.run_validator([record(type="source", url="http://127.0.0.1/internal")]),
-            "safe public HTTP(S) url"
+            "valid HTTP(S) url"
         )
 
     def test_nonstandard_port_source_url_rejected(self):
         self.assert_clean_failure(
             self.run_validator([record(type="source", url="https://example.org:8443/source")]),
-            "safe public HTTP(S) url"
+            "valid HTTP(S) url"
         )
 
     def test_timezone_required(self):
