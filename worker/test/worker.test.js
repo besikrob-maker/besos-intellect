@@ -38,6 +38,20 @@ test("latest endpoint rejects unconfigured browser origins and methods", async (
   assert.equal(wrongMethod.status, 405);
 });
 
+test("latest endpoint disables caching and tolerates corrupt stored JSON", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:latest", "{broken");
+  await kv.put("research:last-status", "[]");
+  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const res = await worker.fetch(new Request("https://worker.example/api/latest"), env);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control"), /no-store/);
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  const body = await res.json();
+  assert.equal(body.result, null);
+  assert.equal(body.status.status, "status_unavailable");
+});
+
 test("latest endpoint supports only configured CORS preflight", async () => {
   const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
   const res = await worker.fetch(new Request("https://worker.example/api/latest", {

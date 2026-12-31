@@ -216,11 +216,25 @@ export default {
 
     const record = await env.RESEARCH_KV.get("research:latest");
     const lastStatus = await env.RESEARCH_KV.get("research:last-status");
-    const headers = { ...JSON_HEADERS, "vary": "Origin" };
+    const parseStored = (raw, fallback) => {
+      if (!raw) return fallback;
+      try {
+        const value = JSON.parse(raw);
+        return value && typeof value === "object" && !Array.isArray(value) ? value : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const headers = {
+      ...JSON_HEADERS,
+      "vary": "Origin",
+      "cache-control": "no-store, max-age=0",
+      "x-content-type-options": "nosniff"
+    };
     if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
     return new Response(JSON.stringify({
-      result: record ? JSON.parse(record) : null,
-      status: lastStatus ? JSON.parse(lastStatus) : { status: "not_started" }
+      result: parseStored(record, null),
+      status: parseStored(lastStatus, { status: "status_unavailable" })
     }), { status: 200, headers });
   },
 
