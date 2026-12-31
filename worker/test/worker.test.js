@@ -194,3 +194,47 @@ test("successful run stores provenance and blocks a second same-day run", async 
     assert.equal((await runResearch(env, time)).status, "already_ran");
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test("model response body is bounded and preserves the last successful result", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  await kv.put("research:latest", "previous-good-result");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => String(url).includes("news.google.com")
+    ? new Response('<rss><item><title>News</title><link>https://example.org/a</link></item></rss>', { status: 200 })
+    : new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(256001));
+          controller.close();
+        }
+      }), { status: 200 });
+  try {
+    await assert.rejects(runResearch({
+      RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      ALLOWED_FEED_HOSTS: "news.google.com"
+    }, Date.UTC(2026, 11, 31)), /model_response_too_large/);
+    assert.equal(await kv.get("research:latest"), "previous-good-result");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("malformed model JSON is rejected without replacing the last successful result", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  await kv.put("research:latest", "previous-good-result");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => String(url).includes("news.google.com")
+    ? new Response('<rss><item><title>News</title><link>https://example.org/a</link></item></rss>', { status: 200 })
+    : new Response("{broken", { status: 200 });
+  try {
+    await assert.rejects(runResearch({
+      RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      ALLOWED_FEED_HOSTS: "news.google.com"
+    }, Date.UTC(2026, 11, 31)), /model_response_invalid_json/);
+    assert.equal(await kv.get("research:latest"), "previous-good-result");
+  } finally { globalThis.fetch = originalFetch; }
+});
