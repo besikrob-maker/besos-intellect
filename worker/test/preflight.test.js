@@ -61,14 +61,14 @@ test("preflight rejects impossible calendar dates", () => {
   assert.ok(result.errors.some(x => x.includes("real calendar date")));
 });
 
-test("preflight CLI executes and blocks the repository placeholder configuration", () => {
+test("preflight CLI passes the configured local Worker values and warns about unverifiable secrets", () => {
   const workerDir = fileURLToPath(new URL("../", import.meta.url));
   const result = spawnSync(process.execPath, ["scripts/preflight.mjs"], {
     cwd: workerDir,
     encoding: "utf8"
   });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Worker configuration preflight: BLOCKED/);
-  assert.match(result.stderr, /namespace ID is missing or still a placeholder/);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Worker configuration preflight: PASS/);
+  assert.match(result.stderr, /GEMINI_API_KEY cannot be verified/);
   assert.doesNotMatch(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
 });
