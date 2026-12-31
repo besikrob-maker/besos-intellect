@@ -1145,7 +1145,10 @@
             <span class="badge off" id="research-worker-status">არ არის დაყენებული</span>
           </div>
           <label class="field-label" for="research-worker-url">Cloudflare Worker-ის HTTPS მისამართი</label>
-          <input class="input" id="research-worker-url" type="url" inputmode="url" placeholder="https://besos-intellect-research.…workers.dev" autocomplete="url" />
+          <input class="input" id="research-worker-url" type="url" inputmode="url" placeholder="https://besos-intelligence.besik-r.workers.dev" autocomplete="url" />
+          <label class="field-label" for="research-worker-token">პირადი წვდომის გასაღები (Worker-ის secret)</label>
+          <input class="input" id="research-worker-token" type="password" autocomplete="off" placeholder="შეიყვანეთ თქვენი საიდუმლო გასაღები" />
+          <div class="hint">გასაღები უნდა ემთხვეოდეს Cloudflare Worker-ის RESEARCH_ACCESS_TOKEN secret-ს. ის ინახება მხოლოდ ამ ბრაუზერის ლოკალურ პარამეტრებში; არ ჩაწეროთ GitHub-ში ან საჯარო კოდში.</div>
           <div class="btn-row"><button class="btn sm" id="btn-test-research-worker" type="button">🔄 კავშირის შემოწმება და კვლევის მიღება</button></div>
           <div class="hint" id="research-worker-result" aria-live="polite">მისამართის დამატების შემდეგ აქ გამოჩნდება Worker-ის სტატუსი და ბოლო კვლევა. file:// რეჟიმში ბრაუზერის უსაფრთხოების შეზღუდვამ შეიძლება კავშირი დაბლოკოს; საჭიროა HTTPS აპის მისამართი და Worker-ში იგივე APP_ORIGIN.</div>
         </div>
@@ -1381,6 +1384,7 @@
             webFactCheck: parsed.webFactCheck !== false,
             autoFallback: parsed.autoFallback !== false,
             researchWorkerUrl: (parsed.researchWorkerUrl || '').trim(),
+            researchWorkerToken: (parsed.researchWorkerToken || '').trim(),
             metaProvider: parsed.metaProvider || 'groq',
             metaKey: (parsed.metaKey || '').trim(),
             metaModel: parsed.metaProvider === 'openrouter'
@@ -1394,6 +1398,7 @@
             webFactCheck: true,
             autoFallback: true,
             researchWorkerUrl: '',
+            researchWorkerToken: '',
             metaProvider: 'groq',
             metaKey: '',
             metaModel: 'openai/gpt-oss-120b'
@@ -1448,6 +1453,7 @@
         config.webFactCheck = $('#web-fact-check').checked;
         config.autoFallback = $('#auto-fallback').checked;
         config.researchWorkerUrl = $('#research-worker-url').value.trim().replace(/\/+$/, '');
+        config.researchWorkerToken = $('#research-worker-token').value.trim();
         config.metaProvider = $('#provider-meta').value;
         config.metaKey = $('#key-meta').value.trim();
         config.metaModel = $('#model-meta').value || config.metaModel;
@@ -2784,6 +2790,7 @@ ${critiquesDump || 'არ არის'}
         $('#web-fact-check').checked = config.webFactCheck !== false;
         $('#auto-fallback').checked = config.autoFallback !== false;
         $('#research-worker-url').value = config.researchWorkerUrl || '';
+        $('#research-worker-token').value = config.researchWorkerToken || '';
         $('#research-worker-status').className = `badge ${config.researchWorkerUrl ? 'wait' : 'off'}`;
         $('#research-worker-status').textContent = config.researchWorkerUrl ? 'მისამართი შენახულია' : 'არ არის დაყენებული';
 
@@ -2832,7 +2839,9 @@ ${critiquesDump || 'არ არის'}
           const hr = await fetchWithTimeout(base.origin + '/health', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' }, 12000);
           const health = await hr.json();
           if (!hr.ok || health?.status !== 'ok') throw new Error(health?.error || ('Health HTTP ' + hr.status));
-          const rr = await fetchWithTimeout(base.origin + '/api/latest', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' }, 12000);
+          const token = $('#research-worker-token').value.trim();
+          if (token.length < 32) throw new Error('პირადი გასაღები აკლია ან ძალიან მოკლეა (მინიმუმ 32 სიმბოლო).');
+          const rr = await fetchWithTimeout(base.origin + '/api/latest', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token } }, 12000);
           const latest = await rr.json();
           if (!rr.ok) throw new Error(latest?.error || ('Latest HTTP ' + rr.status));
           badge.className = health.researchEnabled && health.configured ? 'badge ok' : 'badge wait';
@@ -3826,7 +3835,7 @@ ${corpus}`;
       });
 
       // Save settings immediately when a field changes; the Save button remains available.
-      ['key-gemini', 'model-gemini', 'web-fact-check', 'auto-fallback', 'provider-meta', 'key-meta', 'model-meta'].forEach(id => {
+      ['key-gemini', 'model-gemini', 'web-fact-check', 'auto-fallback', 'provider-meta', 'key-meta', 'model-meta', 'research-worker-url', 'research-worker-token'].forEach(id => {
         const el = $('#' + id);
         el.addEventListener('input', syncConfigFromForm);
         el.addEventListener('change', syncConfigFromForm);
