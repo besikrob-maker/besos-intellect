@@ -40,6 +40,8 @@ def main():
     source, output, secrets_path = Path(args.input), Path(args.output), Path(args.secrets)
     if output.resolve() == secrets_path.resolve():
         parser.error("output and secrets paths must be different")
+    if output.exists():
+        parser.error("sanitized output already exists; choose a new output path")
     if secrets_path.exists():
         parser.error("secrets file already exists; move or back it up manually before exporting")
     try:
@@ -64,9 +66,13 @@ def main():
     serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     if not secrets:
         try:
-            output.write_text(serialized, encoding="utf-8")
+            fd = os.open(str(output), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(serialized)
+                handle.flush()
+                os.fsync(handle.fileno())
         except OSError as exc:
-            parser.error("cannot write sanitized output: " + str(exc))
+            parser.error("cannot create sanitized output without overwriting: " + str(exc))
         print("No embedded URL credentials found; no secrets file created.")
         return
 
@@ -89,7 +95,11 @@ def main():
             os.chmod(secrets_path, 0o600)
         except OSError:
             pass
-        output.write_text(serialized, encoding="utf-8")
+        output_fd = os.open(str(output), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        with os.fdopen(output_fd, "w", encoding="utf-8") as handle:
+            handle.write(serialized)
+            handle.flush()
+            os.fsync(handle.fileno())
     except OSError as exc:
         if fd is not None:
             os.close(fd)
@@ -98,6 +108,11 @@ def main():
                 secrets_path.unlink()
             except OSError:
                 pass
+        try:
+            if output.exists():
+                output.unlink()
+        except OSError:
+            pass
         parser.error("cannot safely write export files: " + str(exc))
 
     print("PASS: sanitized " + str(len(secrets)) + " credential-bearing URL(s).")
