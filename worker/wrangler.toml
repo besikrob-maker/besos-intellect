@@ -12,5 +12,5 @@ id = "7c6dd4f3c53345fc9550eb590908971a"
 [vars]
 RESEARCH_ENABLED = "false"
 ALLOWED_FEED_HOSTS = "news.google.com,export.arxiv.org,feeds.bbci.co.uk"
-APP_ORIGIN = ""
+APP_ORIGIN = "null"
 GEMINI_MODEL = "gemini-2.5-flash"
