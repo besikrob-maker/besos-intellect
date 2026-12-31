@@ -1,4 +1,4 @@
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const MAX_TOPICS = 10;
 const MAX_OUTPUT_CHARS = 12000;
 const MAX_MODEL_RESPONSE_BYTES = 256000;
