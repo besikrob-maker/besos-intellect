@@ -292,6 +292,31 @@ async function runResearch(env, scheduledTime) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Serve the app as a real attachment so mobile browsers download it
+    // instead of rendering the HTML source as plain text.
+    if (url.pathname === "/download") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405, headers: { "allow": "GET, HEAD" } });
+      }
+      const upstream = await fetch("https://raw.githubusercontent.com/besikrob-maker/besos-intellect/main/index.html", {
+        headers: { "accept": "text/html" },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!upstream.ok) {
+        await upstream.body?.cancel();
+        return new Response("App file temporarily unavailable", { status: 502 });
+      }
+      const headers = new Headers({
+        "content-type": "text/html; charset=utf-8",
+        "content-disposition": 'attachment; filename="besos_intellect_v6.html"',
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      });
+      return new Response(request.method === "HEAD" ? null : upstream.body, {
+        status: 200,
+        headers
+      });
+    }
     const origin = request.headers.get("Origin");
     const allowedOrigin = Boolean(env.APP_ORIGIN && origin === env.APP_ORIGIN);
     if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
