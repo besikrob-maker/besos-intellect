@@ -101,7 +101,7 @@ function parseFeed(xml, feedUrl) {
     const date = tagValue(block, "pubDate") || tagValue(block, "published") || tagValue(block, "updated");
     const href = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1];
     const linkText = tagValue(block, "link");
-    const rawUrl = href || linkText;
+    const rawUrl = href ? decodeXml(href) : linkText;
     let url = "";
     try {
       const parsed = new URL(rawUrl, feedUrl);
