@@ -43,7 +43,7 @@ export function validateWorkerConfig(source) {
   if (!name || !/^[a-z0-9][a-z0-9-]{1,56}$/i.test(name)) {
     errors.push("Worker name is missing or invalid.");
   }
-  if (main !== '"src/index.js"' && main !== "src/index.js") {
+  if (main !== "src/index.js") {
     errors.push("Worker entry point must be src/index.js.");
   }
   if (!validDate(String(compatibilityDate || ""))) {
