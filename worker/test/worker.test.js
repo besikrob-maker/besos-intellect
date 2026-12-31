@@ -86,6 +86,13 @@ test("RSS parser extracts source metadata", () => {
   assert.match(entries[0].summary, /Useful/);
 });
 
+test("RSS parser safely replaces invalid numeric XML character references", () => {
+  const xml = '<rss><item><title>Safe parsing</title><link>https://example.org/safe</link><description>valid &#65; invalid &#x110000; surrogate &#xD800;</description></item></rss>';
+  const entries = parseFeed(xml, "https://news.google.com/rss");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].summary, "valid A invalid \uFFFD surrogate \uFFFD");
+});
+
 test("feed response body is bounded by streamed byte size", async () => {
   const small = new Response("ქართული ტექსტი");
   assert.equal(await readBoundedText(small, 100), "ქართული ტექსტი");
