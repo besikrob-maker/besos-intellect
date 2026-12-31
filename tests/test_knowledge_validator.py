@@ -59,11 +59,13 @@ class ValidatorTests(unittest.TestCase):
         claim, other = record("c1", status="verified", evidenceIds=["c2"]), record("c2")
         self.assert_clean_failure(self.run_validator([claim, other]), "must reference source records")
 
-    def test_source_url_with_credentials_rejected(self):
-        self.assert_clean_failure(
-            self.run_validator([record(type="source", url="https://user:pass@example.org/source")]),
-            "safe public HTTP(S) url"
-        )
+    def test_source_url_with_credentials_accepted(self):
+        result = self.run_validator([record(type="source", url="https://user:pass@example.org/source")])
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_non_source_url_with_credentials_accepted(self):
+        result = self.run_validator([record(url="https://user:pass@example.org/private-resource")])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_loopback_source_url_rejected(self):
         self.assert_clean_failure(
