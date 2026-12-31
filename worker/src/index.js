@@ -41,6 +41,35 @@ function tagValue(block, tag) {
   return match ? plainText(match[1]) : "";
 }
 
+async function readBoundedText(response, maxBytes) {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } catch (error) {
+    try { await reader.cancel(); } catch {}
+    throw error;
+  }
+}
+
 function parseFeed(xml, feedUrl) {
   const blocks = [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0, 8);
   const entries = [];
@@ -95,8 +124,8 @@ async function fetchFeedEntries(feedUrls) {
         errors.push({ feed: url, status: res.status });
         continue;
       }
-      const xml = await res.text();
-      if (xml.length > 1000000) {
+      const xml = await readBoundedText(res, 1000000);
+      if (xml === null) {
         errors.push({ feed: url, status: "feed_too_large" });
         continue;
       }
@@ -258,4 +287,4 @@ export default {
   }
 };
 
-export { runResearch, readTopics, readFeeds, parseFeed, safeModel };
+export { runResearch, readTopics, readFeeds, parseFeed, readBoundedText, safeModel };
