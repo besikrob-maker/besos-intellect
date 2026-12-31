@@ -70,5 +70,5 @@ test("preflight CLI executes and blocks the repository placeholder configuration
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Worker configuration preflight: BLOCKED/);
   assert.match(result.stderr, /namespace ID is missing or still a placeholder/);
-  assert.match(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
+  assert.doesNotMatch(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
 });
