@@ -79,7 +79,9 @@ def main():
     # Create the private file first. If anything later fails, remove only the
     # file created by this run so credentials are never silently lost.
     fd = None
+    output_fd = None
     created_secrets = False
+    created_output = False
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
         fd = os.open(str(secrets_path), flags, 0o600)
@@ -96,23 +98,27 @@ def main():
         except OSError:
             pass
         output_fd = os.open(str(output), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        created_output = True
         with os.fdopen(output_fd, "w", encoding="utf-8") as handle:
+            output_fd = None
             handle.write(serialized)
             handle.flush()
             os.fsync(handle.fileno())
     except OSError as exc:
         if fd is not None:
             os.close(fd)
+        if output_fd is not None:
+            os.close(output_fd)
         if created_secrets:
             try:
                 secrets_path.unlink()
             except OSError:
                 pass
-        try:
-            if output.exists():
+        if created_output:
+            try:
                 output.unlink()
-        except OSError:
-            pass
+            except OSError:
+                pass
         parser.error("cannot safely write export files: " + str(exc))
 
     print("PASS: sanitized " + str(len(secrets)) + " credential-bearing URL(s).")
