@@ -1,12 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readTopics, readFeeds, parseFeed, runResearch, safeModel } from "../src/index.js";
+import worker, { readTopics, readFeeds, parseFeed, runResearch, safeModel } from "../src/index.js";
 
 class MemoryKV {
   data = new Map();
   async get(key) { return this.data.has(key) ? this.data.get(key) : null; }
   async put(key, value) { this.data.set(key, value); }
 }
+
+
+test("latest endpoint returns only stored research with configured CORS origin", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:latest", JSON.stringify({ analysis: "public research only" }));
+  await kv.put("research:last-status", JSON.stringify({ status: "success" }));
+  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const req = new Request("https://worker.example/api/latest", {
+    headers: { Origin: "https://besikrob-maker.github.io" }
+  });
+  const res = await worker.fetch(req, env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("access-control-allow-origin"), env.APP_ORIGIN);
+  const body = await res.json();
+  assert.equal(body.result.analysis, "public research only");
+  assert.equal(body.status.status, "success");
+});
+
+test("latest endpoint rejects unconfigured browser origins and methods", async () => {
+  const kv = new MemoryKV();
+  const env = { RESEARCH_KV: kv, APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const wrongOrigin = await worker.fetch(new Request("https://worker.example/api/latest", {
+    headers: { Origin: "https://attacker.example" }
+  }), env);
+  assert.equal(wrongOrigin.status, 403);
+  const wrongMethod = await worker.fetch(new Request("https://worker.example/api/latest", {
+    method: "POST"
+  }), env);
+  assert.equal(wrongMethod.status, 405);
+});
+
+test("latest endpoint supports only configured CORS preflight", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const res = await worker.fetch(new Request("https://worker.example/api/latest", {
+    method: "OPTIONS", headers: { Origin: env.APP_ORIGIN }
+  }), env);
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+});
 
 test("model name is constrained", () => {
   assert.equal(safeModel("gemini-2.5-flash"), "gemini-2.5-flash");
