@@ -2901,7 +2901,7 @@ ${critiquesDump || 'არ არის'}
       function loadKnowledge() {
         try {
           const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.knowledge) || '[]');
-          return Array.isArray(value) ? value.slice(0, 500).map(cleanBackupKnowledge) : [];
+          return Array.isArray(value) ? ensureUniqueBackupIds(value.slice(0, 500).map(cleanBackupKnowledge), 'restored-knowledge') : [];
         } catch (_) { return []; }
       }
 
@@ -3300,6 +3300,18 @@ ${critiquesDump || 'არ არის'}
         return base;
       }
 
+      function ensureUniqueBackupIds(items, fallbackPrefix) {
+        const used = new Set();
+        return items.map((item, index) => {
+          const base = cleanBackupText(item?.id, 100) || `${fallbackPrefix}-${index + 1}`;
+          let id = base;
+          let suffix = 2;
+          while (used.has(id)) id = `${base}-${suffix++}`;
+          used.add(id);
+          return id === item.id ? item : { ...item, id };
+        });
+      }
+
       function validateBackupPayload(data) {
         if (!data || typeof data !== 'object' || Array.isArray(data) || data.format !== 'besos-ai-backup' || ![1,2,3].includes(data.version)) {
           throw new Error('ფაილის ფორმატი ამ პროგრამას არ შეესაბამება.');
@@ -3318,8 +3330,8 @@ ${critiquesDump || 'არ არის'}
           throw new Error('მიმდინარე სესიის მონაცემები დაზიანებულია.');
         }
         return {
-          history: Array.isArray(data.history) ? data.history.slice(0, 50).map(cleanBackupSession).filter(Boolean) : [],
-          knowledge: Array.isArray(data.knowledge) ? data.knowledge.slice(0, 500).map(cleanBackupKnowledge) : [],
+          history: Array.isArray(data.history) ? ensureUniqueBackupIds(data.history.slice(0, 50).map(cleanBackupSession).filter(Boolean), 'restored-session') : [],
+          knowledge: Array.isArray(data.knowledge) ? ensureUniqueBackupIds(data.knowledge.slice(0, 500).map(cleanBackupKnowledge), 'restored-knowledge') : [],
           profile: typeof data.personalProfile === 'string' ? data.personalProfile.slice(0, 12000) : '',
           currentSession: data.currentSession?.question ? cleanBackupSession(data.currentSession) : null
         };
@@ -3356,7 +3368,7 @@ ${critiquesDump || 'არ არის'}
       function loadHistory() {
         try {
           const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
-          return Array.isArray(value) ? value.slice(0, 50).map(cleanBackupSession).filter(Boolean) : [];
+          return Array.isArray(value) ? ensureUniqueBackupIds(value.slice(0, 50).map(cleanBackupSession).filter(Boolean), 'restored-session') : [];
         } catch {
           return [];
         }
