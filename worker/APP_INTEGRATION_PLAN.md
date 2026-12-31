@@ -2,16 +2,23 @@
 
 ## Current app delivery model
 
-The V5.8 candidate is opened directly from a downloaded HTML file in Android Chrome. A local file commonly has an opaque origin (serialized as `null`). It is not equivalent to a stable HTTPS website origin.
+The latest complete app candidate is V5.19, opened from a downloaded HTML file in Android Chrome. The full V5.19 file is not yet synchronized to GitHub's `main/index.html`; that path currently contains only a small prototype. Do not treat the prototype as the full app or overwrite it with a partial reconstruction.
 
-## Why CORS is deliberately disabled by default
+A local `file://` document has an opaque browser origin (commonly serialized as `null`). It is not a stable HTTPS origin and must not be added as an allowed Worker origin.
 
-The Worker currently accepts browser origins only when `APP_ORIGIN` exactly matches the request's `Origin` header. `worker/wrangler.toml` leaves `APP_ORIGIN` empty. This is intentional: guessing the app's future origin or setting it to `null` would weaken the boundary.
+## CORS and origin policy
 
-Before enabling browser access, choose and verify one of these deployment models:
+The Worker accepts browser requests only when the request's `Origin` exactly matches the configured `APP_ORIGIN`. The current configuration intentionally leaves `APP_ORIGIN` empty. The Worker rejects opaque `Origin: null` and any unapproved browser origin.
 
-1. **Keep the HTML local.** The endpoint must remain public research-only and must never expose user profile, chat history, local knowledge-base contents, API keys, or per-user data. A wildcard CORS policy can be considered only for this strictly public data endpoint and only after explicit review.
-2. **Host the app on HTTPS.** Configure `APP_ORIGIN` to the exact verified origin (scheme + hostname + optional port), then test from Android Chrome. This permits exact-origin CORS but does not authenticate users.
+Do not solve local-file integration by enabling wildcard CORS or allowing the literal `null` origin. CORS is not authentication, and an unrestricted policy would make the public research endpoint readable from arbitrary websites. The endpoint is limited to public, non-personal research data.
+
+Preferred deployment model:
+
+1. Safely synchronize the complete, validated app to the repository without losing the existing prototype or backup.
+2. Host the complete app over HTTPS.
+3. Verify the exact deployed origin (scheme, hostname, and optional port).
+4. Set `APP_ORIGIN` to that exact origin and keep research disabled during the first deployment.
+5. Test the Worker from Android Chrome and confirm an unapproved origin is rejected.
 
 ## Client integration requirements
 
@@ -21,18 +28,18 @@ Before enabling browser access, choose and verify one of these deployment models
 - Display source title, source URL, published date, model, generation time, and the explicit status `feed_metadata_only`.
 - Never relabel feed metadata as independently fact-checked evidence.
 - Do not send localStorage contents, personal profile, prompts, chat transcripts, or API keys to the Worker.
-- Keep the research feature disabled until a real Worker URL and approved browser-origin policy are configured.
+- Keep the research feature disabled in the app until a real Worker URL and approved browser-origin policy are configured.
 - Preserve existing offline behavior: the app must continue to work when the Worker is unreachable.
 
 ## Acceptance tests before enabling
 
-1. Local Android file mode behaves safely when CORS is disabled.
+1. Local Android file mode remains usable when the Worker is unreachable or rejects the opaque origin.
 2. Hosted mode succeeds only from the exact configured HTTPS origin.
-3. An unapproved origin receives no readable response.
+3. An unapproved origin, including `Origin: null`, receives no readable response.
 4. Worker outage and malformed responses do not break the rest of the app.
 5. Existing chat, knowledge-base, export, and restore tests remain unchanged and pass.
 6. A source URL is shown as a source link, not as proof that the associated claim is true.
 
 ## Deployment status
 
-Not deployed. No Worker URL, Cloudflare KV binding, Gemini secret, app origin, or Android end-to-end test has been configured. This document is an implementation checklist, not a claim of working background research.
+Not deployed. No Worker URL, Cloudflare KV binding, Gemini secret, verified app origin, or Android end-to-end test has been configured. This document is an implementation checklist, not a claim of working background research.
