@@ -26,3 +26,12 @@ Value: `["AI-ის გავლენა მცირე ბიზნესზ�
 
 ## მოდელის პარამეტრი
 `GEMINI_MODEL` არის კონფიგურირებადი; deploy-მდე გადაამოწმე, რომ არჩეული მოდელი ხელმისაწვდომია შენს AI Studio პროექტში და Free Tier-ზე.
+
+## ოფიციალური ტექნიკური ცნობები
+- [Cloudflare Scheduled Handler](https://developers.cloudflare.com/workers/runtime-apis/handlers/scheduled/)
+- [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+- [Cloudflare Workers KV bindings](https://developers.cloudflare.com/kv/concepts/kv-bindings/)
+- [Cloudflare Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+- [Gemini API — generateContent](https://ai.google.dev/api/generate-content)
+
+Cron დრო UTC-ია. Gemini მოდელის დასახელება წინასწარ უნდა გადამოწმდეს Google AI Studio-ში; კონფიგურაციაში მითითებული მოდელი მხოლოდ საწყისი მნიშვნელობაა და მისი ხელმისაწვდომობის გარანტია არ არსებობს.
