@@ -23,21 +23,25 @@ async function readTopics(kv) {
 }
 
 
+function validXmlCodePoint(codePoint) {
+  return Number.isInteger(codePoint) &&
+    (codePoint === 0x9 || codePoint === 0xa || codePoint === 0xd ||
+      (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+      (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+      (codePoint >= 0x10000 && codePoint <= 0x10ffff));
+}
+
 function decodeXml(value) {
-  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => {
+    .replace(/&#(\\d+);/g, (_, n) => {
       const codePoint = Number(n);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
-        !(codePoint >= 0xd800 && codePoint <= 0xdfff)
-        ? String.fromCodePoint(codePoint) : "\uFFFD";
+      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\\uFFFD";
     })
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
       const codePoint = parseInt(n, 16);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff &&
-        !(codePoint >= 0xd800 && codePoint <= 0xdfff)
-        ? String.fromCodePoint(codePoint) : "\uFFFD";
+      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\\uFFFD";
     });
 }
 
