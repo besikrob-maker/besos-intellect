@@ -10,6 +10,11 @@ function response(body, status = 200) {
 function safeModel(value) {
   return typeof value === "string" && /^[a-zA-Z0-9._-]{1,80}$/.test(value) ? value : null;
 }
+function constantTimeEqual(a, b) {
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
 
 async function readTopics(kv) {
   const raw = await kv.get("research:topics");
@@ -287,16 +292,30 @@ async function runResearch(env, scheduledTime) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") {
+    const origin = request.headers.get("Origin");
+    const allowedOrigin = Boolean(env.APP_ORIGIN && origin === env.APP_ORIGIN);
+    if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
+    const corsHeaders = {
+      "access-control-allow-origin": env.APP_ORIGIN || "",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type, authorization",
+      "access-control-max-age": "600",
+      "cache-control": "no-store",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+    };
+    if (url.pathname === "/health") {
+      if (request.method === "OPTIONS") {
+        if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+      if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
       const enabled = env.RESEARCH_ENABLED === "true";
-      const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL));
-      return response({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured });
+      const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL) && typeof env.RESEARCH_ACCESS_TOKEN === "string" && env.RESEARCH_ACCESS_TOKEN.length >= 32);
+      const headers = { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store" };
+      if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
+      return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
     if (url.pathname !== "/api/latest") return response({ error: "not_found" }, 404);
-
-    const origin = request.headers.get("Origin");
-    const allowedOrigin = env.APP_ORIGIN && origin === env.APP_ORIGIN;
-    if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
     if (request.method === "OPTIONS") {
       if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
       return new Response(null, {
@@ -304,7 +323,7 @@ export default {
         headers: {
           "access-control-allow-origin": env.APP_ORIGIN,
           "access-control-allow-methods": "GET, OPTIONS",
-          "access-control-allow-headers": "content-type",
+          "access-control-allow-headers": "content-type, authorization",
           "access-control-max-age": "600",
           "cache-control": "no-store",
           "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
@@ -313,6 +332,15 @@ export default {
     }
     if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
     if (!env.RESEARCH_KV) return response({ error: "storage_not_configured" }, 503);
+    if (typeof env.RESEARCH_ACCESS_TOKEN !== "string" || env.RESEARCH_ACCESS_TOKEN.length < 32) {
+      return response({ error: "access_not_configured" }, 503);
+    }
+    const authorization = request.headers.get("Authorization") || "";
+    const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!suppliedToken || suppliedToken.length !== env.RESEARCH_ACCESS_TOKEN.length ||
+        !constantTimeEqual(suppliedToken, env.RESEARCH_ACCESS_TOKEN)) {
+      return response({ error: "unauthorized" }, 401);
+    }
 
     const record = await env.RESEARCH_KV.get("research:latest");
     const lastStatus = await env.RESEARCH_KV.get("research:last-status");

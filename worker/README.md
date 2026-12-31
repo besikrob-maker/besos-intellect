@@ -9,7 +9,7 @@
 - Worker იღებს RSS/Atom სათაურებს, თარიღებს, მოკლე აღწერებსა და ბმულებს; შედეგში ინახავს მიღებულ წყაროებს.
 - Gemini API გასაღები იკითხება მხოლოდ Worker Secret-იდან: `GEMINI_API_KEY`.
 - შედეგი ინახება `research:latest`-ში; წინა წარმატებული შედეგი არ იშლება upstream შეცდომისას.
-- `GET /api/latest` აბრუნებს მხოლოდ შენახულ კვლევით შედეგსა და სტატუსს; CORS-ს მხოლოდ ზუსტად მითითებული `APP_ORIGIN` იღებს.
+- `GET /api/latest` აბრუნებს მხოლოდ შენახულ კვლევით შედეგსა და სტატუსს და მოითხოვს `RESEARCH_ACCESS_TOKEN` Worker Secret-ს `Authorization: Bearer ...` ჰედერში; CORS მხოლოდ კონფიგურირებულ origin-ს იღებს.
 - Gemini-ის HTTP 429 პასუხი აღირიცხება როგორც `quota_limited`; ქსელური შეცდომა ან timeout — როგორც `upstream_unavailable` კოდით `network_or_timeout`; სხვა არაწარმატებული HTTP პასუხები — როგორც `upstream_error`.
 - Gemini-ის ქსელური ჩავარდნისას წინა წარმატებული კვლევა `research:latest`-ში უცვლელი რჩება. სტატუსში არ ინახება API გასაღები ან ნედლი ქსელური შეცდომის ტექსტი.
 - ფასიან სერვისზე fallback არ არსებობს.
@@ -24,11 +24,11 @@
 - `disabled`: კვლევა კონფიგურაციით გამორთულია.
 
 ## მნიშვნელოვანი შეზღუდვა
-ეს ვერსია აკეთებს **allowlist-ით შეზღუდულ RSS/Atom არხებში ძიებას და მიღებული ჩანაწერების AI-ანალიზს**. ეს არ არის მთელი ინტერნეტის ძიება და არ ამოწმებს წყაროს მტკიცებების სიმართლეს. შედეგში წერია `sourceVerification: feed_metadata_only`: წყაროს მეტამონაცემები მიღებულია feed-იდან, მაგრამ ფაქტები დამოუკიდებლად გადამოწმებული არ არის. `/api/latest` არის საჯარო, მხოლოდ წაკითხვის endpoint ზოგადი კვლევისთვის. CORS მხოლოდ ბრაუზერის შეზღუდვაა და ავტორიზაციას არ წარმოადგენს: endpoint-ის მონაცემებში არ უნდა მოხვდეს პირადი პროფილი, საუბრები, API გასაღებები ან სხვა კონფიდენციალური ინფორმაცია. აპის რეალური origin ჯერ არ არის დადგენილი; ამიტომ `APP_ORIGIN` ცარიელია და ბრაუზერიდან წვდომა გამორთულია. `/health` მხოლოდ სტატუსს აბრუნებს და კვლევის შედეგებს საჯაროდ არ აჩენს.
+ეს ვერსია აკეთებს **allowlist-ით შეზღუდულ RSS/Atom არხებში ძიებას და მიღებული ჩანაწერების AI-ანალიზს**. ეს არ არის მთელი ინტერნეტის ძიება და არ ამოწმებს წყაროს მტკიცებების სიმართლეს. შედეგში წერია `sourceVerification: feed_metadata_only`: წყაროს მეტამონაცემები მიღებულია feed-იდან, მაგრამ ფაქტები დამოუკიდებლად გადამოწმებული არ არის. `/api/latest` დაცულია bearer token-ით; `/health` საჯაროა და მხოლოდ არასაიდუმლო სტატუსს აბრუნებს. `file://` აპისთვის `APP_ORIGIN = "null"` იძლევა CORS preflight-ს, მაგრამ ეს origin-ით იდენტიფიკაცია არ არის — მონაცემებს იცავს token. Token ინახება აპის ბრაუზერის localStorage-ში; ამ ბრაუზერის პროფილზე წვდომის მქონე პირს მისი გამოყენება შეეძლება. `/health` მხოლოდ სტატუსს აბრუნებს და კვლევის შედეგებს საჯაროდ არ აჩენს.
 
 ## ჯერ არ განათავსო
 1. შექმენი Cloudflare Workers KV namespace და ჩასვი მისი ID `wrangler.toml`-ში.
-2. დააყენე Worker Secret `GEMINI_API_KEY`; გასაღები არ დაამატო კოდში ან GitHub-ში.
+2. დააყენე Worker Secrets `GEMINI_API_KEY` და `RESEARCH_ACCESS_TOKEN` (მინიმუმ 32 შემთხვევითი სიმბოლო); არცერთი არ დაამატო კოდში ან GitHub-ში.
 3. ჯერ დატოვე `RESEARCH_ENABLED = "false"`.
 4. ჩაატარე ადგილობრივი ტესტები და უსაფრთხოების შემოწმება.
 5. მხოლოდ ამის შემდეგ განიხილე Cron-ის ჩართვა. უფასო Gemini კვოტა გარანტირებული არ არის.
@@ -65,11 +65,16 @@ npm run preflight
 ```
 
 - `npm test` ამოწმებს Worker-ის ლოგიკასა და კონფიგურაციის შემოწმების სცენარებს.
-- `npm run preflight` ამოწმებს `wrangler.toml`-ის აუცილებელ მნიშვნელობებს: Worker-ის სახელს, entry point-ს, ნამდვილ კალენდარულ თარიღს, KV namespace ID-ს, HTTPS აპის origin-ს, მოდელის ფორმატსა და feed hostname allowlist-ს.
-- ამჟამინდელ repository კონფიგურაციაზე preflight განზრახ უნდა დასრულდეს `BLOCKED` შედეგით, რადგან KV ID placeholder-ია და `APP_ORIGIN` ცარიელია. ეს შეცდომა არ უნდა „გაასწორო“ გამოგონილი მნიშვნელობების ჩასმით.
+- `npm run preflight` ამოწმებს `wrangler.toml`-ის აუცილებელ მნიშვნელობებს: Worker-ის სახელს, entry point-ს, ნამდვილ კალენდარულ თარიღს, KV namespace ID-ს, HTTPS აპის origin-ს ან `null`-ს (ლოკალური HTML-ისთვის), მოდელის ფორმატსა და feed hostname allowlist-ს.
+- ამჟამინდელ repository კონფიგურაციაზე preflight განზრახ უნდა დასრულდეს `BLOCKED` შედეგით, სანამ KV ID და სხვა რეალური რესურსები/საიდუმლოებები არ იქნება დაყენებული. ეს შეცდომა არ უნდა „გაასწორო“ გამოგონილი მნიშვნელობების ჩასმით.
 - `GEMINI_API_KEY` ფაილში არ მოწმდება და არ უნდა ჩაიწეროს `wrangler.toml`-ში ან GitHub-ში. ის ცალკე უნდა დაემატოს Cloudflare Worker Secret-ად.
 - წარმატებული preflight არ ნიშნავს, რომ Worker განთავსებულია ან Gemini Free Tier კვოტა ხელმისაწვდომია. ის მხოლოდ ლოკალური კონფიგურაციის შემოწმებაა.
 
 კვლევა ჩართული უნდა დარჩეს `RESEARCH_ENABLED = "false"` მანამდე, სანამ Cloudflare-ის რეალური რესურსები და საიდუმლო პარამეტრები არ იქნება დაყენებული და შემოწმებული.
 
-განთავსების დეტალური, ეტაპობრივი და უსაფრთხო გეგმა იხილე [`DEPLOYMENT.md`](./DEPLOYMENT.md). ამჟამინდელი მდგომარეობით ის განზრახ აჩერებს განთავსებას, სანამ სრული აპი HTTPS-ზე არ განთავსდება.
+განთავსების დეტალური, ეტაპობრივი და უსაფრთხო გეგმა იხილე [`DEPLOYMENT.md`](./DEPLOYMENT.md). ამჟამინდელი მდგომარეობით კვლევა გამორთულია და რეალური განთავსება/საიდუმლოებები ჯერ დასაყენებელია.
+
+
+## Private access
+
+`/api/latest` requires the `RESEARCH_ACCESS_TOKEN` Worker secret via `Authorization: Bearer <token>`. The secret must be at least 32 characters and must never be committed or embedded in the HTML source. `/health` is intentionally public and exposes only non-secret runtime status. For the local `file://` app, `APP_ORIGIN = "null"` permits the browser preflight; this is not an identity boundary, so the bearer token is the actual access control. The app stores the token in local browser storage; anyone with access to that browser profile or exported app configuration may be able to use it.

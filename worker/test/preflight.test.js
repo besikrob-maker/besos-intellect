@@ -26,6 +26,11 @@ test("preflight accepts a complete safe configuration while research remains dis
   assert.ok(result.warnings.some(x => x.includes("Worker Secret")));
 });
 
+test("preflight accepts local file origin only with an explicit warning", () => {
+  const result = validateWorkerConfig(validConfig.replace("https://besikrob-maker.github.io", "null"));
+  assert.equal(result.ok, true);
+  assert.ok(result.warnings.some(x => x.includes("opaque local-file origins")));
+});
 test("preflight blocks placeholder KV ID and missing app origin", () => {
   const broken = validConfig
     .replace("0123456789abcdef0123456789abcdef", "REPLACE_WITH_KV_NAMESPACE_ID")
@@ -56,14 +61,14 @@ test("preflight rejects impossible calendar dates", () => {
   assert.ok(result.errors.some(x => x.includes("real calendar date")));
 });
 
-test("preflight CLI executes and blocks the repository placeholder configuration", () => {
+test("preflight CLI passes the configured local Worker values and warns about unverifiable secrets", () => {
   const workerDir = fileURLToPath(new URL("../", import.meta.url));
   const result = spawnSync(process.execPath, ["scripts/preflight.mjs"], {
     cwd: workerDir,
     encoding: "utf8"
   });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Worker configuration preflight: BLOCKED/);
-  assert.match(result.stderr, /namespace ID is missing or still a placeholder/);
-  assert.match(result.stderr, /APP_ORIGIN must be a non-empty HTTPS origin/);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Worker configuration preflight: PASS/);
+  assert.match(result.stderr, /GEMINI_API_KEY and RESEARCH_ACCESS_TOKEN cannot be verified/);
+  assert.doesNotMatch(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
 });

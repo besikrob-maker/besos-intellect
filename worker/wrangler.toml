@@ -1,4 +1,4 @@
-name = "besos-intellect-research"
+name = "besos-intelligence"
 main = "src/index.js"
 compatibility_date = "2026-12-31"
 
@@ -7,10 +7,10 @@ crons = ["0 5 * * *"]
 
 [[kv_namespaces]]
 binding = "RESEARCH_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "7c6dd4f3c53345fc9550eb590908971a"
 
 [vars]
 RESEARCH_ENABLED = "false"
 ALLOWED_FEED_HOSTS = "news.google.com,export.arxiv.org,feeds.bbci.co.uk"
-APP_ORIGIN = ""
+APP_ORIGIN = "null"
 GEMINI_MODEL = "gemini-2.5-flash"
