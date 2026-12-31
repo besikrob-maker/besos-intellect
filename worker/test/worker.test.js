@@ -39,6 +39,25 @@ test("health endpoint reports runtime mode and configuration without exposing se
   assert.doesNotMatch(JSON.stringify(body), /never-return-this/);
 });
 
+test("health endpoint supports configured CORS and rejects unapproved origins", async () => {
+  const env = { APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const allowed = await worker.fetch(new Request("https://worker.example/health", {
+    headers: { Origin: env.APP_ORIGIN }
+  }), env);
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), env.APP_ORIGIN);
+  const preflight = await worker.fetch(new Request("https://worker.example/health", {
+    method: "OPTIONS",
+    headers: { Origin: env.APP_ORIGIN, "Access-Control-Request-Method": "GET" }
+  }), env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+  const rejected = await worker.fetch(new Request("https://worker.example/health", {
+    headers: { Origin: "https://attacker.example" }
+  }), env);
+  assert.equal(rejected.status, 403);
+});
+
 test("latest endpoint returns only stored research with configured CORS origin", async () => {
   const kv = new MemoryKV();
   await kv.put("research:latest", JSON.stringify({ analysis: "public research only" }));
