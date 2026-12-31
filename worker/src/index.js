@@ -310,7 +310,7 @@ export default {
       }
       if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
       const enabled = env.RESEARCH_ENABLED === "true";
-      const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL));
+      const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL) && typeof env.RESEARCH_ACCESS_TOKEN === "string" && env.RESEARCH_ACCESS_TOKEN.length >= 32);
       const headers = { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store" };
       if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
       return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
