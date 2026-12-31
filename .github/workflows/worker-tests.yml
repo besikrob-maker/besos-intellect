@@ -1,9 +1,6 @@
 name: Validate background Worker
 
 on:
-  push:
-    branches: [main, "feature/**"]
-    paths: ["worker/**", ".github/workflows/worker-tests.yml"]
   pull_request:
     branches: [main]
     paths: ["worker/**", ".github/workflows/worker-tests.yml"]
