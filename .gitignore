@@ -1,0 +1,3 @@
+# Local private knowledge URL credentials — never commit
+knowledge-private-urls.local.json
+*.secrets.local.json

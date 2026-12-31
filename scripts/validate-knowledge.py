@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate a JSON knowledge-base export without third-party dependencies."""
+import ipaddress
 import json
 import math
 import sys
@@ -42,6 +43,30 @@ def string_list(value, where, max_length):
         fail(where + " contains duplicates")
 
 
+def safe_http_url(value):
+    """Accept HTTP(S) references with optional credentials, excluding local/private targets."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlparse(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return False
+        if parsed.port not in (None, 80, 443):
+            return False
+        host = parsed.hostname.rstrip(".").lower()
+        if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+            return False
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved or address.is_unspecified):
+            return False
+        return True
+    except ValueError:
+        return False
+
+
 def validate_record(r, index):
     where = "records[" + str(index) + "]"
     if not isinstance(r, dict):
@@ -82,15 +107,13 @@ def validate_record(r, index):
         url = r.get("url")
         if not isinstance(url, str):
             fail(where + " source requires a valid HTTP(S) url")
-        parsed = urlparse(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            fail(where + " source requires a valid HTTP(S) url")
+        if not safe_http_url(url):
+            fail(where + " source requires a valid HTTP(S) url (safe public target required)")
     elif "url" in r:
         if not isinstance(r["url"], str):
             fail(where + ".url must be a string")
-        parsed = urlparse(r["url"])
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            fail(where + ".url must be a valid HTTP(S) url")
+        if not safe_http_url(r["url"]):
+            fail(where + ".url must be a valid HTTP(S) url (safe public target required)")
     if "history" in r:
         if not isinstance(r["history"], list):
             fail(where + ".history must be an array")
