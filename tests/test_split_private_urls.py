@@ -80,6 +80,22 @@ class SplitPrivateUrlsTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(secrets.exists())
 
+    def test_existing_sanitized_output_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, output, secrets = root / "in.json", root / "out.json", root / "private.json"
+            source.write_text(json.dumps([{
+                "id": "src", "url": "https://alice:pw@example.org/path"
+            }]), encoding="utf-8")
+            output.write_text("preserve existing export", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
+                capture_output=True, text=True
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(output.read_text(encoding="utf-8"), "preserve existing export")
+            self.assertFalse(secrets.exists())
+
     def test_existing_secrets_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
