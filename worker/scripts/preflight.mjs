@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function readTomlValue(source, key) {
   const match = source.match(new RegExp("^\\s*" + key + "\\s*=\\s*(.*?)\\s*$", "m"));
@@ -51,7 +53,7 @@ export function validateWorkerConfig(source) {
   return { ok: errors.length === 0, errors, warnings };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const configPath = new URL("../wrangler.toml", import.meta.url);
   const source = await readFile(configPath, "utf8");
   const result = validateWorkerConfig(source);
