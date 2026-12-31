@@ -44,14 +44,12 @@ def string_list(value, where, max_length):
 
 
 def safe_http_url(value):
-    """Accept public HTTP(S) references, not credential-bearing or local/private targets."""
+    """Accept HTTP(S) references with optional credentials, excluding local/private targets."""
     if not isinstance(value, str):
         return False
     try:
         parsed = urlparse(value)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            return False
-        if parsed.username is not None or parsed.password is not None:
             return False
         if parsed.port not in (None, 80, 443):
             return False
