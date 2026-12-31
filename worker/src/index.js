@@ -22,6 +22,91 @@ async function readTopics(kv) {
   return parsed.map(x => x.trim());
 }
 
+
+function decodeXml(value) {
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+function plainText(value) {
+  return decodeXml(value.replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ").trim().slice(0, 1200);
+}
+
+function tagValue(block, tag) {
+  const match = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + tag + ">", "i"));
+  return match ? plainText(match[1]) : "";
+}
+
+function parseFeed(xml, feedUrl) {
+  const blocks = [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0, 8);
+  const entries = [];
+  for (const match of blocks) {
+    const block = match[2];
+    const title = tagValue(block, "title");
+    const description = tagValue(block, "description") || tagValue(block, "summary") || tagValue(block, "content");
+    const date = tagValue(block, "pubDate") || tagValue(block, "published") || tagValue(block, "updated");
+    const href = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1];
+    const linkText = tagValue(block, "link");
+    const rawUrl = href || linkText;
+    let url = "";
+    try {
+      const parsed = new URL(rawUrl, feedUrl);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") url = parsed.href;
+    } catch {}
+    if (title && url) entries.push({ title: title.slice(0, 300), url, publishedAt: date.slice(0, 100), summary: description });
+  }
+  return entries;
+}
+
+async function readFeeds(kv, allowedHosts) {
+  const raw = await kv.get("research:feeds");
+  if (!raw) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("feeds_invalid_json"); }
+  if (!Array.isArray(parsed) || parsed.length > 5 || parsed.some(x => typeof x !== "string" || x.length > 2000)) {
+    throw new Error("feeds_invalid_shape");
+  }
+  const allow = new Set(String(allowedHosts || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
+  return parsed.map(rawUrl => {
+    let url;
+    try { url = new URL(rawUrl); } catch { throw new Error("feed_url_invalid"); }
+    if (url.protocol !== "https:" || url.username || url.password || !allow.has(url.hostname.toLowerCase())) {
+      throw new Error("feed_host_not_allowed");
+    }
+    return url.href;
+  });
+}
+
+async function fetchFeedEntries(feedUrls) {
+  const all = [];
+  const errors = [];
+  for (const url of feedUrls) {
+    try {
+      const res = await fetch(url, {
+        headers: { "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" },
+        redirect: "manual"
+      });
+      if (!res.ok || res.status >= 300) {
+        errors.push({ feed: url, status: res.status });
+        continue;
+      }
+      const xml = await res.text();
+      if (xml.length > 1000000) {
+        errors.push({ feed: url, status: "feed_too_large" });
+        continue;
+      }
+      all.push(...parseFeed(xml, url));
+    } catch {
+      errors.push({ feed: url, status: "fetch_failed" });
+    }
+  }
+  return { entries: all.slice(0, 20), errors };
+}
+
 async function runResearch(env, scheduledTime) {
   if (env.RESEARCH_ENABLED !== "true") return { status: "disabled" };
   if (!env.RESEARCH_KV || !env.GEMINI_API_KEY) throw new Error("worker_not_configured");
@@ -34,15 +119,28 @@ async function runResearch(env, scheduledTime) {
 
   const topics = await readTopics(env.RESEARCH_KV);
   if (!topics.length) return { status: "no_topics", day };
+  const feeds = await readFeeds(env.RESEARCH_KV, env.ALLOWED_FEED_HOSTS);
+  if (!feeds.length) return { status: "no_feeds", day };
+  const fetched = await fetchFeedEntries(feeds);
+  if (!fetched.entries.length) {
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: "no_feed_entries", at: new Date(scheduledTime).toISOString(), feedErrors: fetched.errors
+    }));
+    return { status: "no_feed_entries", day };
+  }
 
+  const sourceContext = fetched.entries.map((entry, i) =>
+    `${i + 1}. ${entry.title}\nთარიღი: ${entry.publishedAt || "მითითებული არ არის"}\nაღწერა: ${entry.summary}\nURL: ${entry.url}`
+  ).join("\n\n");
   const prompt = [
     "შენ ხარ კვლევითი ანალიტიკოსი. იმუშავე ქართულად.",
-    "ქვემოთ მოცემული თემები გააანალიზე მხოლოდ მოდელის ცოდნის საფუძველზე.",
-    "არ მოიგონო წყაროები, ბმულები, თარიღები ან ფაქტების გადამოწმება.",
-    "ცალ-ცალკე მონიშნე: სავარაუდო ფაქტები, ვარაუდები, უცნობი საკითხები და რა საჭიროებს გარე წყაროთი შემოწმებას.",
-    "თუ ინფორმაცია შეიძლება მოძველებული იყოს, პირდაპირ მიუთითე.",
-    "თითოეულ თემაზე მოკლედ ჩამოაყალიბე შესაძლო ტენდენცია, რისკი და შესაძლებლობა.",
-    "თემები:", ...topics.map((t, i) => `${i + 1}. ${t}`)
+    "გააანალიზე თემები ქვემოთ მოწოდებული RSS/Atom ჩანაწერებისა და შენი ზოგადი ცოდნის გამოყენებით.",
+    "არ მოიგონო წყაროები, ბმულები, თარიღები ან ციტატები. მიუთითე მხოლოდ მოწოდებული URL-ები.",
+    "განასხვავე წყაროში პირდაპირ ნათქვამი, შენი ინტერპრეტაცია, ვარაუდი და უცნობი საკითხები.",
+    "RSS ჩანაწერის არსებობა ფაქტის დამოუკიდებელ გადამოწმებას არ ნიშნავს; სადავო მტკიცებები მონიშნე გადასამოწმებლად.",
+    "თითოეულ თემაზე მოკლედ ჩამოაყალიბე ტენდენცია, რისკი, შესაძლებლობა და რა აკლია დასკვნის გასამყარებლად.",
+    "თემები:", ...topics.map((t, i) => `${i + 1}. ${t}`),
+    "მოწოდებული წყაროები:", sourceContext
   ].join("\n");
 
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -72,9 +170,11 @@ async function runResearch(env, scheduledTime) {
   const record = {
     generatedAt: new Date(scheduledTime).toISOString(),
     model,
-    mode: "model_knowledge_only",
-    sourceVerification: "not_performed",
+    mode: "rss_grounded_analysis",
+    sourceVerification: "feed_metadata_only",
     topics,
+    sources: fetched.entries,
+    feedErrors: fetched.errors,
     analysis: text.slice(0, MAX_OUTPUT_CHARS)
   };
   await env.RESEARCH_KV.put("research:latest", JSON.stringify(record));
@@ -106,4 +206,4 @@ export default {
   }
 };
 
-export { runResearch, readTopics, safeModel };
+export { runResearch, readTopics, readFeeds, parseFeed, safeModel };
