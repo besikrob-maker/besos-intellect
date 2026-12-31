@@ -32,7 +32,7 @@ function decodeXml(value) {
 }
 
 function plainText(value) {
-  return decodeXml(value.replace(/<[^>]*>/g, " "))
+  return decodeXml(value).replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 1200);
 }
 
