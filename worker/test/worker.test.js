@@ -120,6 +120,14 @@ test("RSS parser preserves entities inside CDATA and decodes ordinary XML text",
   assert.equal(entries[0].summary, "Useful &amp; brief outside & normal");
 });
 
+
+test("Atom link href decodes XML entities before URL parsing", () => {
+  const xml = '<feed><entry><title>Atom story</title><link rel="alternate" href="https://example.org/story?a=1&amp;b=2" /><summary>Short summary</summary></entry></feed>';
+  const entries = parseFeed(xml, "https://news.google.com/atom");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].url, "https://example.org/story?a=1&b=2");
+});
+
 test("RSS parser replaces numeric references forbidden by XML 1.0", () => {
   const xml = '<rss><item><title>Safe parsing</title><link>https://example.org/safe</link><description>valid &#65; null &#0; control &#1; noncharacter &#xFFFE; surrogate &#xD800; too-large &#x110000;</description></item></rss>';
   const entries = parseFeed(xml, "https://news.google.com/rss");
