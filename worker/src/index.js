@@ -1,0 +1,211 @@
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const MAX_TOPICS = 10;
+const MAX_OUTPUT_CHARS = 12000;
+
+function response(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+function safeModel(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9._-]{1,80}$/.test(value) ? value : null;
+}
+
+async function readTopics(kv) {
+  const raw = await kv.get("research:topics");
+  if (!raw) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("topics_invalid_json"); }
+  if (!Array.isArray(parsed) || parsed.length > MAX_TOPICS ||
+      parsed.some(x => typeof x !== "string" || !x.trim() || x.length > 300)) {
+    throw new Error("topics_invalid_shape");
+  }
+  return parsed.map(x => x.trim());
+}
+
+
+function decodeXml(value) {
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+function plainText(value) {
+  return decodeXml(value).replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ").trim().slice(0, 1200);
+}
+
+function tagValue(block, tag) {
+  const match = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + tag + ">", "i"));
+  return match ? plainText(match[1]) : "";
+}
+
+function parseFeed(xml, feedUrl) {
+  const blocks = [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0, 8);
+  const entries = [];
+  for (const match of blocks) {
+    const block = match[2];
+    const title = tagValue(block, "title");
+    const description = tagValue(block, "description") || tagValue(block, "summary") || tagValue(block, "content");
+    const date = tagValue(block, "pubDate") || tagValue(block, "published") || tagValue(block, "updated");
+    const href = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1];
+    const linkText = tagValue(block, "link");
+    const rawUrl = href || linkText;
+    let url = "";
+    try {
+      const parsed = new URL(rawUrl, feedUrl);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") url = parsed.href;
+    } catch {}
+    if (title && url) entries.push({ title: title.slice(0, 300), url, publishedAt: date.slice(0, 100), summary: description });
+  }
+  return entries;
+}
+
+async function readFeeds(kv, allowedHosts) {
+  const raw = await kv.get("research:feeds");
+  if (!raw) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("feeds_invalid_json"); }
+  if (!Array.isArray(parsed) || parsed.length > 5 || parsed.some(x => typeof x !== "string" || x.length > 2000)) {
+    throw new Error("feeds_invalid_shape");
+  }
+  const allow = new Set(String(allowedHosts || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
+  return parsed.map(rawUrl => {
+    let url;
+    try { url = new URL(rawUrl); } catch { throw new Error("feed_url_invalid"); }
+    if (url.protocol !== "https:" || (url.port && url.port !== "443") || url.username || url.password || !allow.has(url.hostname.toLowerCase())) {
+      throw new Error("feed_host_not_allowed");
+    }
+    return url.href;
+  });
+}
+
+async function fetchFeedEntries(feedUrls) {
+  const all = [];
+  const errors = [];
+  for (const url of feedUrls) {
+    try {
+      const res = await fetch(url, {
+        headers: { "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok || res.status >= 300) {
+        errors.push({ feed: url, status: res.status });
+        continue;
+      }
+      const xml = await res.text();
+      if (xml.length > 1000000) {
+        errors.push({ feed: url, status: "feed_too_large" });
+        continue;
+      }
+      all.push(...parseFeed(xml, url));
+    } catch {
+      errors.push({ feed: url, status: "fetch_failed" });
+    }
+  }
+  return { entries: all.slice(0, 20), errors };
+}
+
+async function runResearch(env, scheduledTime) {
+  if (env.RESEARCH_ENABLED !== "true") return { status: "disabled" };
+  if (!env.RESEARCH_KV || !env.GEMINI_API_KEY) throw new Error("worker_not_configured");
+  const model = safeModel(env.GEMINI_MODEL);
+  if (!model) throw new Error("gemini_model_not_configured");
+
+  const day = new Date(scheduledTime).toISOString().slice(0, 10);
+  const runKey = `research:run:${day}`;
+  if (await env.RESEARCH_KV.get(runKey)) return { status: "already_ran", day };
+
+  const topics = await readTopics(env.RESEARCH_KV);
+  if (!topics.length) return { status: "no_topics", day };
+  const feeds = await readFeeds(env.RESEARCH_KV, env.ALLOWED_FEED_HOSTS);
+  if (!feeds.length) return { status: "no_feeds", day };
+  const fetched = await fetchFeedEntries(feeds);
+  if (!fetched.entries.length) {
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: "no_feed_entries", at: new Date(scheduledTime).toISOString(), feedErrors: fetched.errors
+    }));
+    return { status: "no_feed_entries", day };
+  }
+
+  const sourceContext = fetched.entries.map((entry, i) =>
+    `${i + 1}. ${entry.title}\nთარიღი: ${entry.publishedAt || "მითითებული არ არის"}\nაღწერა: ${entry.summary}\nURL: ${entry.url}`
+  ).join("\n\n");
+  const prompt = [
+    "შენ ხარ კვლევითი ანალიტიკოსი. იმუშავე ქართულად.",
+    "გააანალიზე თემები ქვემოთ მოწოდებული RSS/Atom ჩანაწერებისა და შენი ზოგადი ცოდნის გამოყენებით.",
+    "არ მოიგონო წყაროები, ბმულები, თარიღები ან ციტატები. მიუთითე მხოლოდ მოწოდებული URL-ები.",
+    "განასხვავე წყაროში პირდაპირ ნათქვამი, შენი ინტერპრეტაცია, ვარაუდი და უცნობი საკითხები.",
+    "RSS ჩანაწერის არსებობა ფაქტის დამოუკიდებელ გადამოწმებას არ ნიშნავს; სადავო მტკიცებები მონიშნე გადასამოწმებლად.",
+    "თითოეულ თემაზე მოკლედ ჩამოაყალიბე ტენდენცია, რისკი, შესაძლებლობა და რა აკლია დასკვნის გასამყარებლად.",
+    "თემები:", ...topics.map((t, i) => `${i + 1}. ${t}`),
+    "მოწოდებული წყაროები:", sourceContext
+  ].join("\n");
+
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const upstream = await fetch(apiUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1800 }
+    })
+  });
+
+  if (!upstream.ok) {
+    const status = upstream.status;
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: status === 429 ? "quota_limited" : "upstream_error",
+      httpStatus: status, at: new Date(scheduledTime).toISOString()
+    }));
+    return { status: status === 429 ? "quota_limited" : "upstream_error", httpStatus: status };
+  }
+
+  const payload = await upstream.json();
+  const text = payload?.candidates?.[0]?.content?.parts
+    ?.map(part => typeof part.text === "string" ? part.text : "").join("\n").trim();
+  if (!text) throw new Error("empty_model_response");
+
+  const record = {
+    generatedAt: new Date(scheduledTime).toISOString(),
+    model,
+    mode: "rss_grounded_analysis",
+    sourceVerification: "feed_metadata_only",
+    topics,
+    sources: fetched.entries,
+    feedErrors: fetched.errors,
+    analysis: text.slice(0, MAX_OUTPUT_CHARS)
+  };
+  await env.RESEARCH_KV.put("research:latest", JSON.stringify(record));
+  await env.RESEARCH_KV.put(runKey, "done", { expirationTtl: 60 * 60 * 24 * 3 });
+  await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+    status: "success", at: record.generatedAt, model
+  }));
+  return { status: "success", day };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/health" || request.method !== "GET") {
+      return response({ error: "not_found" }, 404);
+    }
+    return response({ status: "ok", mode: "scaffold", researchEnabled: env.RESEARCH_ENABLED === "true" });
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runResearch(env, controller.scheduledTime).catch(async error => {
+      if (env.RESEARCH_KV) {
+        await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+          status: "error", code: String(error?.message || "unknown_error").slice(0, 100),
+          at: new Date(controller.scheduledTime).toISOString()
+        }));
+      }
+    }));
+  }
+};
+
+export { runResearch, readTopics, readFeeds, parseFeed, safeModel };

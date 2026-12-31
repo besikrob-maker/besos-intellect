@@ -1,0 +1,15 @@
+name = "besos-intellect-research"
+main = "src/index.js"
+compatibility_date = "2026-12-31"
+
+[triggers]
+crons = ["0 5 * * *"]
+
+[[kv_namespaces]]
+binding = "RESEARCH_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+RESEARCH_ENABLED = "false"
+ALLOWED_FEED_HOSTS = "news.google.com,export.arxiv.org,feeds.bbci.co.uk"
+GEMINI_MODEL = "gemini-2.5-flash"
