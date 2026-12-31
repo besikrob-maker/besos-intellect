@@ -108,12 +108,12 @@ def validate_record(r, index):
         if not isinstance(url, str):
             fail(where + " source requires a valid HTTP(S) url")
         if not safe_http_url(url):
-            fail(where + " source requires a safe public HTTP(S) url")
+            fail(where + " source requires a valid HTTP(S) url (safe public target required)")
     elif "url" in r:
         if not isinstance(r["url"], str):
             fail(where + ".url must be a string")
         if not safe_http_url(r["url"]):
-            fail(where + ".url must be a safe public HTTP(S) url")
+            fail(where + ".url must be a valid HTTP(S) url (safe public target required)")
     if "history" in r:
         if not isinstance(r["history"], list):
             fail(where + ".history must be an array")
