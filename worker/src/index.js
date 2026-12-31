@@ -202,16 +202,28 @@ async function runResearch(env, scheduledTime) {
   ].join("\n");
 
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const upstream = await fetch(apiUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: "user", parts: [{ text: researchData }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1800 }
-    })
-  });
+  let upstream;
+  try {
+    upstream = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: "user", parts: [{ text: researchData }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 1800 }
+      })
+    });
+  } catch {
+    // A network failure or timeout must be recorded as an upstream outage,
+    // not left as an opaque scheduled-task exception. Preserve last good data.
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: "upstream_unavailable",
+      code: "network_or_timeout",
+      at: new Date(scheduledTime).toISOString()
+    }));
+    return { status: "upstream_unavailable" };
+  }
 
   if (!upstream.ok) {
     const status = upstream.status;
