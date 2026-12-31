@@ -52,6 +52,7 @@ npx wrangler kv namespace create RESEARCH_KV
 
 ```sh
 npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put RESEARCH_ACCESS_TOKEN
 ```
 
 Wrangler თავად მოგთხოვს მნიშვნელობას და შეყვანისას დამალავს. გასაღები **არ** ჩაწერო:
