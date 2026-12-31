@@ -331,3 +331,33 @@ test("malformed model JSON is rejected without replacing the last successful res
     assert.equal(await kv.get("research:latest"), "previous-good-result");
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test("Gemini network failure is reported and preserves the last successful result", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  await kv.put("research:latest", "previous-good-result");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes("news.google.com")) {
+      return new Response('<rss><item><title>News</title><link>https://example.org/a</link></item></rss>', { status: 200 });
+    }
+    throw new TypeError("Failed to fetch");
+  };
+  try {
+    const result = await runResearch({
+      RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      ALLOWED_FEED_HOSTS: "news.google.com"
+    }, Date.UTC(2026, 11, 31));
+    assert.deepEqual(result, { status: "upstream_unavailable" });
+    assert.equal(await kv.get("research:latest"), "previous-good-result");
+    const status = JSON.parse(await kv.get("research:last-status"));
+    assert.equal(status.status, "upstream_unavailable");
+    assert.equal(status.code, "network_or_timeout");
+    assert.doesNotMatch(JSON.stringify(status), /test-only|Failed to fetch/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
