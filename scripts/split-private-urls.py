@@ -9,14 +9,18 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 
 def split_url(value, record_id):
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("invalid URL authority or port: " + str(exc)) from exc
     if parsed.username is None and parsed.password is None:
         return value, None
     host = parsed.hostname or ""
     if ":" in host and not host.startswith("["):
         host = "[" + host + "]"
-    if parsed.port is not None:
-        host += ":" + str(parsed.port)
+    if port is not None:
+        host += ":" + str(port)
     clean = urlunsplit((parsed.scheme, host, parsed.path, parsed.query, parsed.fragment))
     secret = {
         "recordId": record_id,
@@ -36,6 +40,8 @@ def main():
                         help="allow replacing an existing secrets file")
     args = parser.parse_args()
     source, output, secrets_path = Path(args.input), Path(args.output), Path(args.secrets)
+    if output.resolve() == secrets_path.resolve():
+        parser.error("output and secrets paths must be different")
     if secrets_path.exists() and not args.overwrite_secrets:
         parser.error("secrets file already exists; use --overwrite-secrets only after backing it up")
     try:
@@ -46,26 +52,56 @@ def main():
     if not isinstance(records, list):
         parser.error("input must be an array or an object with a records array")
     secrets = []
-    for index, record in enumerate(records):
-        if not isinstance(record, dict) or not isinstance(record.get("url"), str):
-            continue
-        clean, secret = split_url(record["url"], str(record.get("id", index)))
-        record["url"] = clean
-        if secret is not None:
-            secrets.append(secret)
-    if not secrets:
-        print("No embedded URL credentials found; no secrets file created.")
-        output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    fd = os.open(str(secrets_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump({"version": 1, "privateUrls": secrets}, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
     try:
-        os.chmod(secrets_path, 0o600)
-    except OSError:
-        pass
+        for index, record in enumerate(records):
+            if not isinstance(record, dict) or not isinstance(record.get("url"), str):
+                continue
+            clean, secret = split_url(record["url"], str(record.get("id", index)))
+            record["url"] = clean
+            if secret is not None:
+                secrets.append(secret)
+    except ValueError as exc:
+        parser.error("cannot safely process URL: " + str(exc))
+
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
+    if not secrets:
+        try:
+            output.write_text(serialized, encoding="utf-8")
+        except OSError as exc:
+            parser.error("cannot write sanitized output: " + str(exc))
+        print("No embedded URL credentials found; no secrets file created.")
+        return
+
+    # Create the private file first. If anything later fails, remove only the
+    # file created by this run so credentials are never silently lost.
+    fd = None
+    created_secrets = False
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        fd = os.open(str(secrets_path), flags, 0o600)
+        created_secrets = True
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = None
+            json.dump({"version": 1, "privateUrls": secrets}, handle,
+                      ensure_ascii=False, indent=2)
+            handle.write("\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.chmod(secrets_path, 0o600)
+        except OSError:
+            pass
+        output.write_text(serialized, encoding="utf-8")
+    except OSError as exc:
+        if fd is not None:
+            os.close(fd)
+        if created_secrets:
+            try:
+                secrets_path.unlink()
+            except OSError:
+                pass
+        parser.error("cannot safely write export files: " + str(exc))
+
     print("PASS: sanitized " + str(len(secrets)) + " credential-bearing URL(s).")
     print("Private credentials saved locally to " + str(secrets_path) + " (mode 0600).")
 
