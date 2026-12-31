@@ -130,9 +130,12 @@ async function runResearch(env, scheduledTime) {
     return { status: "no_feed_entries", day };
   }
 
-  const sourceContext = fetched.entries.map((entry, i) =>
-    `${i + 1}. ${entry.title}\nთარიღი: ${entry.publishedAt || "მითითებული არ არის"}\nაღწერა: ${entry.summary}\nURL: ${entry.url}`
-  ).join("\n\n");
+  const sourceContext = JSON.stringify(fetched.entries.map(entry => ({
+    title: entry.title,
+    publishedAt: entry.publishedAt || "მითითებული არ არის",
+    summary: entry.summary,
+    url: entry.url
+  })));
   const prompt = [
     "შენ ხარ კვლევითი ანალიტიკოსი. იმუშავე ქართულად.",
     "გააანალიზე თემები ქვემოთ მოწოდებული RSS/Atom ჩანაწერებისა და შენი ზოგადი ცოდნის გამოყენებით.",
