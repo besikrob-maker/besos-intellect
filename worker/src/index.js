@@ -149,7 +149,7 @@ async function runResearch(env, scheduledTime) {
     "განასხვავე წყაროში პირდაპირ ნათქვამი, შენი ინტერპრეტაცია, ვარაუდი და უცნობი საკითხები.",
     "RSS ჩანაწერის არსებობა ფაქტის დამოუკიდებელ გადამოწმებას არ ნიშნავს; სადავო მტკიცებები მონიშნე გადასამოწმებლად.",
     "თითოეულ თემაზე მოკლედ ჩამოაყალიბე ტენდენცია, რისკი, შესაძლებლობა და რა აკლია დასკვნის გასამყარებლად."
-  ].join("\\n");
+  ].join("\n");
 
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const upstream = await fetch(apiUrl, {
