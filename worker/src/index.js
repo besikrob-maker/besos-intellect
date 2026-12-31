@@ -1,6 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_TOPICS = 10;
 const MAX_OUTPUT_CHARS = 12000;
+const MAX_MODEL_RESPONSE_BYTES = 256000;
 
 function response(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -221,7 +222,11 @@ async function runResearch(env, scheduledTime) {
     return { status: status === 429 ? "quota_limited" : "upstream_error", httpStatus: status };
   }
 
-  const payload = await upstream.json();
+  const modelBody = await readBoundedText(upstream, MAX_MODEL_RESPONSE_BYTES);
+  if (modelBody === null) throw new Error("model_response_too_large");
+  let payload;
+  try { payload = JSON.parse(modelBody); }
+  catch { throw new Error("model_response_invalid_json"); }
   const text = payload?.candidates?.[0]?.content?.parts
     ?.map(part => typeof part.text === "string" ? part.text : "").join("\n").trim();
   if (!text) throw new Error("empty_model_response");
