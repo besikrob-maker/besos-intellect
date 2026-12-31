@@ -73,3 +73,8 @@ npm run preflight
 კვლევა ჩართული უნდა დარჩეს `RESEARCH_ENABLED = "false"` მანამდე, სანამ Cloudflare-ის რეალური რესურსები და საიდუმლო პარამეტრები არ იქნება დაყენებული და შემოწმებული.
 
 განთავსების დეტალური, ეტაპობრივი და უსაფრთხო გეგმა იხილე [`DEPLOYMENT.md`](./DEPLOYMENT.md). ამჟამინდელი მდგომარეობით ის განზრახ აჩერებს განთავსებას, სანამ სრული აპი HTTPS-ზე არ განთავსდება.
+
+
+## Private access
+
+`/api/latest` requires the `RESEARCH_ACCESS_TOKEN` Worker secret via `Authorization: Bearer <token>`. The secret must be at least 32 characters and must never be committed or embedded in the HTML source. `/health` is intentionally public and exposes only non-secret runtime status. For the local `file://` app, `APP_ORIGIN = "null"` permits the browser preflight; this is not an identity boundary, so the bearer token is the actual access control. The app stores the token in local browser storage; anyone with access to that browser profile or exported app configuration may be able to use it.
