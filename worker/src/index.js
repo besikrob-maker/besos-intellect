@@ -32,17 +32,23 @@ function validXmlCodePoint(codePoint) {
 }
 
 function decodeXml(value) {
-  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => {
-      const codePoint = Number(n);
-      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
-      const codePoint = parseInt(n, 16);
-      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
-    }).replace(/&amp;/g, "&");
+  // CDATA is character data, not entity-encoded XML text. Decode entities
+  // only in ordinary text segments, preserving literal "&amp;" inside CDATA.
+  return value.split(/(<!\[CDATA\[[\s\S]*?\]\]>)/g).map(part => {
+    if (part.startsWith("<![CDATA[") && part.endsWith("]]>")) {
+      return part.slice(9, -3);
+    }
+    return part.replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => {
+        const codePoint = Number(n);
+        return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
+        const codePoint = parseInt(n, 16);
+        return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
+      }).replace(/&amp;/g, "&");
+  }).join("");
 }
 
 function plainText(value) {
