@@ -32,6 +32,54 @@ class SplitPrivateUrlsTests(unittest.TestCase):
             self.assertEqual(private["username"], "alice")
             self.assertEqual(private["password"], "p@ss")
 
+    def test_username_only_and_ipv6_are_preserved_correctly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, output, secrets = root / "in.json", root / "out.json", root / "private.json"
+            source.write_text(json.dumps([{
+                "id": "v6", "url": "https://bob@[2001:db8::1]:443/path"
+            }]), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))[0]["url"],
+                             "https://[2001:db8::1]:443/path")
+            private = json.loads(secrets.read_text(encoding="utf-8"))["privateUrls"][0]
+            self.assertEqual(private["username"], "bob")
+            self.assertEqual(private["password"], "")
+
+    def test_invalid_port_is_rejected_without_writing_exports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, output, secrets = root / "in.json", root / "out.json", root / "private.json"
+            source.write_text(json.dumps([{
+                "id": "bad", "url": "https://alice:pw@example.org:99999/path"
+            }]), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
+                capture_output=True, text=True
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(output.exists())
+            self.assertFalse(secrets.exists())
+
+    def test_output_failure_removes_new_secrets_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, output, secrets = root / "in.json", root / "out-dir", root / "private.json"
+            source.write_text(json.dumps([{
+                "id": "src", "url": "https://alice:pw@example.org/path"
+            }]), encoding="utf-8")
+            output.mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
+                capture_output=True, text=True
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(secrets.exists())
+
     def test_existing_secrets_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
