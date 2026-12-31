@@ -77,13 +77,13 @@ test("topic list rejects malformed and oversized input", async () => {
   assert.deepEqual(await readTopics(kv), ["AI", "ენერგეტიკა"]);
 });
 
-test("RSS parser extracts source metadata", () => {
-  const xml = '<rss><channel><item><title>AI market</title><link>https://example.org/story</link><pubDate>Tue, 30 Dec 2026 00:00:00 GMT</pubDate><description><![CDATA[Useful &amp; brief]]></description></item></channel></rss>';
+test("RSS parser preserves entities inside CDATA and decodes ordinary XML text", () => {
+  const xml = '<rss><channel><item><title>AI market</title><link>https://example.org/story</link><pubDate>Tue, 30 Dec 2026 00:00:00 GMT</pubDate><description><![CDATA[Useful &amp; brief]]> outside &amp; normal</description></item></channel></rss>';
   const entries = parseFeed(xml, "https://news.google.com/rss");
   assert.equal(entries.length, 1);
   assert.equal(entries[0].title, "AI market");
   assert.equal(entries[0].url, "https://example.org/story");
-  assert.match(entries[0].summary, /Useful/);
+  assert.equal(entries[0].summary, "Useful &amp; brief outside & normal");
 });
 
 test("RSS parser replaces numeric references forbidden by XML 1.0", () => {
