@@ -68,11 +68,10 @@ class SplitPrivateUrlsTests(unittest.TestCase):
     def test_output_failure_removes_new_secrets_file(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            source, output, secrets = root / "in.json", root / "out-dir", root / "private.json"
+            source, output, secrets = root / "in.json", root / "missing" / "out.json", root / "private.json"
             source.write_text(json.dumps([{
                 "id": "src", "url": "https://alice:pw@example.org/path"
             }]), encoding="utf-8")
-            output.mkdir()
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
                 capture_output=True, text=True
