@@ -10,6 +10,11 @@ function response(body, status = 200) {
 function safeModel(value) {
   return typeof value === "string" && /^[a-zA-Z0-9._-]{1,80}$/.test(value) ? value : null;
 }
+function constantTimeEqual(a, b) {
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
 
 async function readTopics(kv) {
   const raw = await kv.get("research:topics");
@@ -293,7 +298,7 @@ export default {
     const corsHeaders = {
       "access-control-allow-origin": env.APP_ORIGIN || "",
       "access-control-allow-methods": "GET, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers": "content-type, authorization",
       "access-control-max-age": "600",
       "cache-control": "no-store",
       "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
@@ -327,6 +332,15 @@ export default {
     }
     if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
     if (!env.RESEARCH_KV) return response({ error: "storage_not_configured" }, 503);
+    if (typeof env.RESEARCH_ACCESS_TOKEN !== "string" || env.RESEARCH_ACCESS_TOKEN.length < 32) {
+      return response({ error: "access_not_configured" }, 503);
+    }
+    const authorization = request.headers.get("Authorization") || "";
+    const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!suppliedToken || suppliedToken.length !== env.RESEARCH_ACCESS_TOKEN.length ||
+        !constantTimeEqual(suppliedToken, env.RESEARCH_ACCESS_TOKEN)) {
+      return response({ error: "unauthorized" }, 401);
+    }
 
     const record = await env.RESEARCH_KV.get("research:latest");
     const lastStatus = await env.RESEARCH_KV.get("research:last-status");
