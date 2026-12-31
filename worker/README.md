@@ -43,3 +43,21 @@ Worker-ის `ALLOWED_FEED_HOSTS` კონფიგურაციაში �
 - [Gemini API — generateContent](https://ai.google.dev/api/generate-content)
 
 Cron დრო UTC-ია. Gemini მოდელის დასახელება წინასწარ უნდა გადამოწმდეს Google AI Studio-ში; კონფიგურაციაში მითითებული მოდელი მხოლოდ საწყისი მნიშვნელობაა და მისი ხელმისაწვდომობის გარანტია არ არსებობს.
+
+## კონფიგურაციის წინასწარი შემოწმება
+
+Worker-ის ფაილების ჩამოტვირთვის შემდეგ, ტერმინალში გაუშვი:
+
+```sh
+cd worker
+npm test
+npm run preflight
+```
+
+- `npm test` ამოწმებს Worker-ის ლოგიკასა და კონფიგურაციის შემოწმების სცენარებს.
+- `npm run preflight` ამოწმებს `wrangler.toml`-ის აუცილებელ მნიშვნელობებს: Worker-ის სახელს, entry point-ს, ნამდვილ კალენდარულ თარიღს, KV namespace ID-ს, HTTPS აპის origin-ს, მოდელის ფორმატსა და feed hostname allowlist-ს.
+- ამჟამინდელ repository კონფიგურაციაზე preflight განზრახ უნდა დასრულდეს `BLOCKED` შედეგით, რადგან KV ID placeholder-ია და `APP_ORIGIN` ცარიელია. ეს შეცდომა არ უნდა „გაასწორო“ გამოგონილი მნიშვნელობების ჩასმით.
+- `GEMINI_API_KEY` ფაილში არ მოწმდება და არ უნდა ჩაიწეროს `wrangler.toml`-ში ან GitHub-ში. ის ცალკე უნდა დაემატოს Cloudflare Worker Secret-ად.
+- წარმატებული preflight არ ნიშნავს, რომ Worker განთავსებულია ან Gemini Free Tier კვოტა ხელმისაწვდომია. ის მხოლოდ ლოკალური კონფიგურაციის შემოწმებაა.
+
+კვლევა ჩართული უნდა დარჩეს `RESEARCH_ENABLED = "false"` მანამდე, სანამ Cloudflare-ის რეალური რესურსები და საიდუმლო პარამეტრები არ იქნება დაყენებული და შემოწმებული.
