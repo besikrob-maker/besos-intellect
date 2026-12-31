@@ -57,9 +57,13 @@ export function validateWorkerConfig(source) {
   }
 
   let origin;
-  try { origin = new URL(String(appOrigin || "")); } catch {}
-  if (!origin || origin.protocol !== "https:" || origin.origin !== appOrigin) {
-    errors.push("APP_ORIGIN must be a non-empty HTTPS origin with no path.");
+  if (appOrigin !== "null") {
+    try { origin = new URL(String(appOrigin || "")); } catch {}
+    if (!origin || origin.protocol !== "https:" || origin.origin !== appOrigin) {
+      errors.push("APP_ORIGIN must be the exact HTTPS origin or the literal null for a local file app.");
+    }
+  } else {
+    warnings.push("APP_ORIGIN=null permits opaque local-file origins; RESEARCH_ACCESS_TOKEN is the actual access control.");
   }
   if (!/^[a-zA-Z0-9._-]{1,80}$/.test(String(model || ""))) {
     errors.push("GEMINI_MODEL is missing or has an invalid format.");
