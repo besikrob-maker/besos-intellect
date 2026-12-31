@@ -9,6 +9,18 @@ class MemoryKV {
 }
 
 
+test("all JSON responses include nosniff and no-store headers", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const health = await worker.fetch(new Request("https://worker.example/health"), env);
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get("x-content-type-options"), "nosniff");
+  assert.match(health.headers.get("cache-control"), /no-store/);
+  const missing = await worker.fetch(new Request("https://worker.example/missing"), env);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("x-content-type-options"), "nosniff");
+  assert.match(missing.headers.get("cache-control"), /no-store/);
+});
+
 test("latest endpoint returns only stored research with configured CORS origin", async () => {
   const kv = new MemoryKV();
   await kv.put("research:latest", JSON.stringify({ analysis: "public research only" }));
