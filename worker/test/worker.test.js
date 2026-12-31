@@ -93,6 +93,14 @@ test("RSS parser replaces numeric references forbidden by XML 1.0", () => {
   assert.equal(entries[0].summary, "valid A null \uFFFD control \uFFFD noncharacter \uFFFD surrogate \uFFFD too-large \uFFFD");
 });
 
+
+test("RSS parser does not decode escaped entity references twice", () => {
+  const xml = '<rss><item><title>Entity handling</title><link>https://example.org/entities</link><description>&amp;#65; &amp;lt;tag&amp;gt;</description></item></rss>';
+  const entries = parseFeed(xml, "https://news.google.com/rss");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].summary, "&#65; &lt;tag&gt;");
+});
+
 test("feed response body is bounded by streamed byte size", async () => {
   const small = new Response("ქართული ტექსტი");
   assert.equal(await readBoundedText(small, 100), "ქართული ტექსტი");
