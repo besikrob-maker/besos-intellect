@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateWorkerConfig } from "../scripts/preflight.mjs";
+
+const validConfig = `name = "besos-intellect-research"
+main = "src/index.js"
+compatibility_date = "2026-12-31"
+
+[[kv_namespaces]]
+binding = "RESEARCH_KV"
+id = "0123456789abcdef0123456789abcdef"
+
+[vars]
+RESEARCH_ENABLED = "false"
+ALLOWED_FEED_HOSTS = "news.google.com,export.arxiv.org"
+APP_ORIGIN = "https://besikrob-maker.github.io"
+GEMINI_MODEL = "gemini-2.5-flash"
+`;
+
+test("preflight accepts a complete safe configuration while research remains disabled", () => {
+  const result = validateWorkerConfig(validConfig);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.warnings.some(x => x.includes("Worker Secret")));
+});
+
+test("preflight blocks placeholder KV ID and missing app origin", () => {
+  const broken = validConfig
+    .replace("0123456789abcdef0123456789abcdef", "REPLACE_WITH_KV_NAMESPACE_ID")
+    .replace('https://besikrob-maker.github.io', "");
+  const result = validateWorkerConfig(broken);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes("namespace ID")));
+  assert.ok(result.errors.some(x => x.includes("APP_ORIGIN")));
+});
+
+test("preflight blocks enabling research before configuration review", () => {
+  const result = validateWorkerConfig(validConfig.replace('RESEARCH_ENABLED = "false"', 'RESEARCH_ENABLED = "true"'));
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes("RESEARCH_ENABLED=false")));
+});
+
+test("preflight rejects wildcard and non-host allowlist entries", () => {
+  const result = validateWorkerConfig(validConfig.replace("news.google.com,export.arxiv.org", "*.example.com/path"));
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(x => x.includes("explicit hostnames")));
+});
