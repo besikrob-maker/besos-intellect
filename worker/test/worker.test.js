@@ -90,7 +90,7 @@ test("RSS parser replaces numeric references forbidden by XML 1.0", () => {
   const xml = '<rss><item><title>Safe parsing</title><link>https://example.org/safe</link><description>valid &#65; null &#0; control &#1; noncharacter &#xFFFE; surrogate &#xD800; too-large &#x110000;</description></item></rss>';
   const entries = parseFeed(xml, "https://news.google.com/rss");
   assert.equal(entries.length, 1);
-  assert.equal(entries[0].summary, "valid A null \\uFFFD control \\uFFFD noncharacter \\uFFFD surrogate \\uFFFD too-large \\uFFFD");
+  assert.equal(entries[0].summary, "valid A null \uFFFD control \uFFFD noncharacter \uFFFD surrogate \uFFFD too-large \uFFFD");
 });
 
 test("feed response body is bounded by streamed byte size", async () => {
