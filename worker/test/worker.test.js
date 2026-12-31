@@ -68,6 +68,28 @@ test("latest endpoint rejects unconfigured browser origins and methods", async (
   assert.equal(wrongMethod.status, 405);
 });
 
+test("latest endpoint rejects opaque local-file origins", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const res = await worker.fetch(new Request("https://worker.example/api/latest", {
+    headers: { Origin: "null" }
+  }), env);
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: "origin_not_allowed" });
+});
+
+test("latest endpoint rejects preflight from an unapproved origin", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
+  const res = await worker.fetch(new Request("https://worker.example/api/latest", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://attacker.example",
+      "Access-Control-Request-Method": "GET"
+    }
+  }), env);
+  assert.equal(res.status, 403);
+  assert.equal(res.headers.get("access-control-allow-origin"), null);
+});
+
 test("latest endpoint disables caching and tolerates corrupt stored JSON", async () => {
   const kv = new MemoryKV();
   await kv.put("research:latest", "{broken");
