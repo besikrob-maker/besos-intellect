@@ -69,6 +69,6 @@ test("preflight CLI passes the configured local Worker values and warns about un
   });
   assert.equal(result.status, 0);
   assert.match(result.stdout, /Worker configuration preflight: PASS/);
-  assert.match(result.stderr, /GEMINI_API_KEY cannot be verified/);
+  assert.match(result.stderr, /GEMINI_API_KEY and RESEARCH_ACCESS_TOKEN cannot be verified/);
   assert.doesNotMatch(result.stderr, /APP_ORIGIN must be the exact HTTPS origin/);
 });
