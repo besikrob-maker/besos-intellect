@@ -2,5 +2,8 @@
   "name": "besos-intellect-worker",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "preflight": "node scripts/preflight.mjs"
+  }
 }
