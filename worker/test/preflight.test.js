@@ -42,10 +42,18 @@ test("preflight blocks enabling research before configuration review", () => {
   assert.ok(result.errors.some(x => x.includes("RESEARCH_ENABLED=false")));
 });
 
-test("preflight rejects wildcard and non-host allowlist entries", () => {
-  const result = validateWorkerConfig(validConfig.replace("news.google.com,export.arxiv.org", "*.example.com/path"));
+test("preflight rejects malformed hostnames and duplicate allowlist entries", () => {
+  for (const hosts of ["*.example.com", "news.google.com/path", "bad host.example", "news.google.com,NEWS.GOOGLE.COM"]) {
+    const result = validateWorkerConfig(validConfig.replace("news.google.com,export.arxiv.org", hosts));
+    assert.equal(result.ok, false, hosts);
+    assert.ok(result.errors.some(x => x.includes("valid hostnames")), hosts);
+  }
+});
+
+test("preflight rejects impossible calendar dates", () => {
+  const result = validateWorkerConfig(validConfig.replace("2026-12-31", "2026-99-99"));
   assert.equal(result.ok, false);
-  assert.ok(result.errors.some(x => x.includes("explicit hostnames")));
+  assert.ok(result.errors.some(x => x.includes("real calendar date")));
 });
 
 test("preflight CLI executes and blocks the repository placeholder configuration", () => {
