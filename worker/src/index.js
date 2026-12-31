@@ -159,7 +159,12 @@ async function fetchFeedEntries(feedUrls) {
 }
 
 async function runResearch(env, scheduledTime) {
-  if (env.RESEARCH_ENABLED !== "true") return { status: "disabled" };
+  if (env.RESEARCH_ENABLED !== "true") {
+    await env.RESEARCH_KV?.put("research:last-status", JSON.stringify({
+      status: "disabled", at: new Date(scheduledTime).toISOString()
+    }));
+    return { status: "disabled" };
+  }
   if (!env.RESEARCH_KV || !env.GEMINI_API_KEY) throw new Error("worker_not_configured");
   const model = safeModel(env.GEMINI_MODEL);
   if (!model) throw new Error("gemini_model_not_configured");
@@ -169,9 +174,19 @@ async function runResearch(env, scheduledTime) {
   if (await env.RESEARCH_KV.get(runKey)) return { status: "already_ran", day };
 
   const topics = await readTopics(env.RESEARCH_KV);
-  if (!topics.length) return { status: "no_topics", day };
+  if (!topics.length) {
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: "no_topics", at: new Date(scheduledTime).toISOString()
+    }));
+    return { status: "no_topics", day };
+  }
   const feeds = await readFeeds(env.RESEARCH_KV, env.ALLOWED_FEED_HOSTS);
-  if (!feeds.length) return { status: "no_feeds", day };
+  if (!feeds.length) {
+    await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
+      status: "no_feeds", at: new Date(scheduledTime).toISOString()
+    }));
+    return { status: "no_feeds", day };
+  }
   const fetched = await fetchFeedEntries(feeds);
   if (!fetched.entries.length) {
     await env.RESEARCH_KV.put("research:last-status", JSON.stringify({
