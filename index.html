@@ -2835,13 +2835,12 @@ ${critiquesDump || 'არ არის'}
           const rr = await fetchWithTimeout(base.origin + '/api/latest', { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' }, 12000);
           const latest = await rr.json();
           if (!rr.ok) throw new Error(latest?.error || ('Latest HTTP ' + rr.status));
-        config.researchWorkerUrl = $('#research-worker-url').value.trim().replace(/\/+$/, '');
           badge.className = health.researchEnabled && health.configured ? 'badge ok' : 'badge wait';
           badge.textContent = health.researchEnabled ? (health.configured ? 'დაკავშირებულია' : 'კონფიგურაცია აკლია') : 'დაკავშირებულია — კვლევა გამორთულია';
           const record = latest?.result; const status = latest?.status?.status || 'უცნობია';
           if (record && typeof record.analysis === 'string') {
             output.textContent = 'Worker: ' + (health.mode || 'unknown') + '\nბოლო სტატუსი: ' + status + '\nკვლევის დრო: ' + (record.generatedAt || 'მითითებული არ არის') + '\nმოდელი: ' + (record.model || 'უცნობია') + '\nწყაროების რაოდენობა: ' + (Array.isArray(record.sources) ? record.sources.length : 0) + '\n\n' + record.analysis;
-          } else { output.textContent = 'Worker პასუხობს.\\nრეჟიმი: ' + (health.mode || 'unknown') + '\nბოლო სტატუსი: ' + status + '\nკვლევა ჯერ არ არის შენახული.'; }
+          } else { output.textContent = 'Worker პასუხობს.\nრეჟიმი: ' + (health.mode || 'unknown') + '\nბოლო სტატუსი: ' + status + '\nკვლევა ჯერ არ არის შენახული.'; }
         } catch (error) {
           badge.className = 'badge off'; badge.textContent = 'კავშირი ვერ შედგა';
           output.textContent = 'კავშირი ვერ შედგა: ' + String(error?.message || error).slice(0, 260) + '. შეამოწმეთ HTTPS მისამართი, APP_ORIGIN/CORS და Worker-ის განთავსება.';
