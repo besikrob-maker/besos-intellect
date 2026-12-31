@@ -74,7 +74,7 @@ async function readFeeds(kv, allowedHosts) {
   return parsed.map(rawUrl => {
     let url;
     try { url = new URL(rawUrl); } catch { throw new Error("feed_url_invalid"); }
-    if (url.protocol !== "https:" || url.username || url.password || !allow.has(url.hostname.toLowerCase())) {
+    if (url.protocol !== "https:" || (url.port && url.port !== "443") || url.username || url.password || !allow.has(url.hostname.toLowerCase())) {
       throw new Error("feed_host_not_allowed");
     }
     return url.href;
@@ -88,7 +88,8 @@ async function fetchFeedEntries(feedUrls) {
     try {
       const res = await fetch(url, {
         headers: { "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" },
-        redirect: "manual"
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000)
       });
       if (!res.ok || res.status >= 300) {
         errors.push({ feed: url, status: res.status });
@@ -147,6 +148,7 @@ async function runResearch(env, scheduledTime) {
   const upstream = await fetch(apiUrl, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    signal: AbortSignal.timeout(60000),
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 1800 }
