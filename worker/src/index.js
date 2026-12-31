@@ -323,7 +323,7 @@ export default {
         headers: {
           "access-control-allow-origin": env.APP_ORIGIN,
           "access-control-allow-methods": "GET, OPTIONS",
-          "access-control-allow-headers": "content-type",
+          "access-control-allow-headers": "content-type, authorization",
           "access-control-max-age": "600",
           "cache-control": "no-store",
           "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
