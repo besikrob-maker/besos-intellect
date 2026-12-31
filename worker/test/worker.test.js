@@ -39,6 +39,8 @@ test("feed URLs require HTTPS and an allowlisted hostname", async () => {
   await assert.rejects(readFeeds(kv, "news.google.com"), /feed_host_not_allowed/);
   await kv.put("research:feeds", JSON.stringify(["https://evil.example/rss"]));
   await assert.rejects(readFeeds(kv, "news.google.com"), /feed_host_not_allowed/);
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com:444/rss"]));
+  await assert.rejects(readFeeds(kv, "news.google.com"), /feed_host_not_allowed/);
   await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
   assert.deepEqual(await readFeeds(kv, "news.google.com"), ["https://news.google.com/rss"]);
 });
