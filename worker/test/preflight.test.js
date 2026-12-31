@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { validateWorkerConfig } from "../scripts/preflight.mjs";
 
 const validConfig = `name = "besos-intellect-research"
@@ -44,4 +46,16 @@ test("preflight rejects wildcard and non-host allowlist entries", () => {
   const result = validateWorkerConfig(validConfig.replace("news.google.com,export.arxiv.org", "*.example.com/path"));
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(x => x.includes("explicit hostnames")));
+});
+
+test("preflight CLI executes and blocks the repository placeholder configuration", () => {
+  const workerDir = fileURLToPath(new URL("../", import.meta.url));
+  const result = spawnSync(process.execPath, ["scripts/preflight.mjs"], {
+    cwd: workerDir,
+    encoding: "utf8"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Worker configuration preflight: BLOCKED/);
+  assert.match(result.stderr, /namespace ID is missing or still a placeholder/);
+  assert.match(result.stderr, /APP_ORIGIN must be a non-empty HTTPS origin/);
 });
