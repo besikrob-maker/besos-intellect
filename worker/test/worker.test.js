@@ -59,6 +59,10 @@ test("latest endpoint supports only configured CORS preflight", async () => {
   }), env);
   assert.equal(res.status, 204);
   assert.equal(res.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+  assert.match(res.headers.get("cache-control"), /no-store/);
+  assert.match(res.headers.get("vary"), /Origin/);
+  assert.match(res.headers.get("vary"), /Access-Control-Request-Method/);
+  assert.match(res.headers.get("vary"), /Access-Control-Request-Headers/);
 });
 
 test("model name is constrained", () => {

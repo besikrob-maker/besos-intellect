@@ -269,7 +269,8 @@ export default {
           "access-control-allow-methods": "GET, OPTIONS",
           "access-control-allow-headers": "content-type",
           "access-control-max-age": "600",
-          "vary": "Origin"
+          "cache-control": "no-store",
+          "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
         }
       });
     }
