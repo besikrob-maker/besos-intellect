@@ -2,7 +2,7 @@
 
 ## Current app delivery model
 
-The latest complete app candidate is V5.19, opened from a downloaded HTML file in Android Chrome. The full V5.19 file is not yet synchronized to GitHub's `main/index.html`; that path currently contains only a small prototype. Do not treat the prototype as the full app or overwrite it with a partial reconstruction.
+The complete V6.0 app is synchronized to GitHub's `main/index.html`. The latest duplicate-backup-ID fix is merged in PR #40, and the Cloudflare Workers production build for commit `7c167fe22c5f9876372d0bfb986a04092c9aa4ce` completed successfully. This confirms the build, not a verified public app URL or a live research Worker. The user also has a downloadable HTML delivery path; Android Chrome end-to-end testing remains outstanding.
 
 A local `file://` document has an opaque browser origin (commonly serialized as `null`). It is not a stable HTTPS origin and must not be added as an allowed Worker origin.
 
@@ -42,4 +42,4 @@ Preferred deployment model:
 
 ## Deployment status
 
-Not deployed. No Worker URL, Cloudflare KV binding, Gemini secret, verified app origin, or Android end-to-end test has been configured. This document is an implementation checklist, not a claim of working background research.
+Research Worker is not confirmed deployed/configured. The repository still has a placeholder KV namespace ID, no verified `GEMINI_API_KEY` Worker Secret, and an empty `APP_ORIGIN`. The app's public HTTPS origin is not yet confirmed, and Android Chrome end-to-end testing remains outstanding. The successful app production build does not mean scheduled research is running. This document is an implementation checklist, not a claim of working background research.
