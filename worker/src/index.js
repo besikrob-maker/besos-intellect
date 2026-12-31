@@ -32,16 +32,16 @@ function validXmlCodePoint(codePoint) {
 }
 
 function decodeXml(value) {
-  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_, n) => {
+    .replace(/&#(\d+);/g, (_, n) => {
       const codePoint = Number(n);
-      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\\uFFFD";
+      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
     })
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
       const codePoint = parseInt(n, 16);
-      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\\uFFFD";
+      return validXmlCodePoint(codePoint) ? String.fromCodePoint(codePoint) : "\uFFFD";
     });
 }
 
