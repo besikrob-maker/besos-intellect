@@ -30,7 +30,8 @@ test("health endpoint reports runtime mode and configuration without exposing se
     RESEARCH_ENABLED: "true",
     RESEARCH_KV: new MemoryKV(),
     GEMINI_API_KEY: "never-return-this",
-    GEMINI_MODEL: "gemini-2.5-flash"
+    GEMINI_MODEL: "gemini-2.5-flash",
+    RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789"
   });
   const body = await enabled.json();
   assert.deepEqual(body, {
