@@ -1286,6 +1286,76 @@
       } catch (err) { console.warn("პარამეტრების აღდგენა ვერ მოხერხდა:", err); }
       modal.classList.add("open");
     };
+
+    // Independent diagnostics: these handlers remain available if the main app
+    // initialization aborts before its normal event listeners are registered.
+    (() => {
+      const $ = id => document.getElementById(id);
+      const set = (id, cls, msg) => { const el=$(id); if(el){el.className='badge '+cls;el.textContent=msg;} };
+      const output = msg => { const el=$('research-worker-result'); if(el) el.textContent=msg; };
+      const run = async (button, task) => {
+        const b=$(button); if(!b || b.dataset.beroBusy==='1') return;
+        b.dataset.beroBusy='1'; const old=b.textContent; b.disabled=true; b.textContent='⏳ მოწმდება...';
+        try { await task(); } catch(e) { output('შემოწმება ვერ შესრულდა: '+String(e?.message||e).slice(0,350)); }
+        finally { b.disabled=false; b.textContent=old; delete b.dataset.beroBusy; }
+      };
+      const json = async (url, options={}, ms=20000) => {
+        const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),ms);
+        try { const res=await fetch(url,{...options,signal:controller.signal,cache:'no-store'}); const data=await res.json().catch(()=>({}));
+          if(!res.ok) throw new Error(data?.error?.message||data?.error||('HTTP '+res.status));
+          return data;
+        } finally { clearTimeout(timer); }
+      };
+      document.addEventListener('click', event => {
+        const btn=event.target.closest('#btn-test-gemini,#btn-test-meta,#btn-test-research-worker,#btn-test-research-preflight,#btn-test-research-feeds');
+        if(!btn) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        const id=btn.id;
+        if(id==='btn-test-gemini') run(id,async()=>{
+          const key=$('key-gemini')?.value.trim(); if(!key){set('cfg-status-gemini','off','ჩაწერეთ გასაღები');return;}
+          set('cfg-status-gemini','wait','მოწმდება...');
+          const data=await json('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':key}});
+          const models=(data.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/flash|gemma/i.test(m.name)).map(m=>m.name.replace(/^models\//,''));
+          if(models.length){const sel=$('model-gemini');const prev=sel.value;sel.innerHTML=models.map(m=>'<option value="'+m.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+m+'</option>').join('');if(models.includes(prev))sel.value=prev;}
+          set('cfg-status-gemini','ok','აქტიურია ('+models.length+' მოდელი)');
+        });
+        else if(id==='btn-test-meta') run(id,async()=>{
+          const provider=$('provider-meta')?.value||'groq'; const key=$('key-meta')?.value.trim();
+          if(!key){set('cfg-status-meta','off','ჩაწერეთ გასაღები');return;}
+          set('cfg-status-meta','wait','მოდელები მოწმდება...');
+          const base=provider==='openrouter'?'https://openrouter.ai/api/v1':'https://api.groq.com/openai/v1';
+          if(provider==='openrouter') await json(base+'/key',{headers:{Authorization:'Bearer '+key}});
+          const data=await json(base+'/models',{headers:{Authorization:'Bearer '+key}});
+          let models=(data.data||[]).map(x=>x.id).filter(Boolean);
+          if(provider==='openrouter') models=['openrouter/free',...models.filter(x=>x.endsWith(':free')&&x!=='openrouter/free')];
+          else models=models.filter(x=>['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b'].includes(x));
+          if(!models.length) throw new Error('უფასო თავსებადი მოდელი ვერ მოიძებნა.');
+          const sel=$('model-meta');sel.innerHTML=models.slice(0,30).map(m=>'<option value="'+m+'">'+m+'</option>').join('');
+          set('cfg-status-meta','ok','კავშირი დადასტურებულია ('+models.length+' მოდელი)');
+        });
+        else run(id,async()=>{
+          let raw=$('research-worker-url')?.value.trim().replace(/\/+$/,'')||''; let u;
+          try{u=new URL(raw)}catch{throw new Error('შეიყვანეთ Worker-ის HTTPS მისამართი');}
+          if(u.protocol!=='https:'||u.pathname!=='/'||u.search||u.hash)throw new Error('მისამართი უნდა იყოს მხოლოდ HTTPS origin.');
+          const token=$('research-worker-token')?.value.trim()||'';
+          if(token.length<32)throw new Error('Worker-ის პირადი გასაღები აკლია ან მოკლეა.');
+          set('research-worker-status','wait','მოწმდება...');
+          if(id==='btn-test-research-worker'){
+            const h=await json(u.origin+'/health'); if(h.status!=='ok')throw new Error('Worker health პასუხი არასწორია');
+            const latest=await json(u.origin+'/api/latest',{headers:{Authorization:'Bearer '+token}});
+            set('research-worker-status',h.researchEnabled?'ok':'wait',h.researchEnabled?'დაკავშირებულია':'დაკავშირებულია — კვლევა გამორთულია');
+            output('Worker პასუხობს.\nრეჟიმი: '+(h.mode||'unknown')+'\nბოლო სტატუსი: '+(latest?.status?.status||'უცნობია')+'\nკვლევა გამორთული დარჩა.');
+          } else {
+            const path=id==='btn-test-research-preflight'?'/api/preflight':'/api/feed-check';
+            const data=await json(u.origin+path,{headers:{Authorization:'Bearer '+token}},50000);
+            if(data.status!=='ok')throw new Error(data.code||'შემოწმება ვერ გაიარა');
+            set('research-worker-status','wait',id==='btn-test-research-preflight'?'KV შემოწმებულია — კვლევა გამორთულია':'RSS შემოწმება დასრულდა — კვლევა გამორთულია');
+            if(id==='btn-test-research-preflight') output('KV ჩანაწერები სწორია.\nთემები: '+data.topics.count+'\nFeed-ები: '+data.feeds.count+'\nGemini Secret: '+(data.geminiConfigured?'კონფიგურირებულია':'არ არის დადასტურებული')+'\nკვლევა ჩართულია: '+(data.researchEnabled?'კი':'არა')+'\n\nკვლევა არ ჩართულა.');
+            else output('RSS შემოწმება დასრულდა.\n'+(data.feeds||[]).map(x=>(x.ok?'✓ ':'✗ ')+x.host+' — '+(x.ok?'HTTP '+x.status+', ჩანაწერები: '+x.entries:'შეცდომა: '+x.status)).join('\n')+'\n\nხელმისაწვდომი: '+(data.totals?.available??0)+'/'+(data.totals?.checked??0)+'\nკვლევა არ ჩართულა.');
+          }
+        });
+      },true);
+    })();
   </script>
   <script>
     (() => {
