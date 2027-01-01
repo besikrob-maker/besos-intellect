@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>ბესოს ინტელექტი — V6.0</title>
-  <meta name="app-version" content="2026-12-31-v6.0-knowledge-recovery-hardening" />
+  <meta name="app-version" content="2027-01-02-v6.0-setup-click-recovery" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -3920,9 +3920,23 @@ ${corpus}`;
         if (event.target.closest('button')) $('#app-menu').open = false;
       });
 
-      // Settings modal wiring
-      $('#btn-settings').addEventListener('click', openSettingsModal);
-      $('#btn-open-setup-banner').addEventListener('click', openSettingsModal);
+      // Settings modal wiring. A document-level capture fallback keeps setup
+      // reachable even if a parent handler stops normal click bubbling.
+      const openSettingsSafely = (event) => {
+        if (event) { event.preventDefault(); event.stopPropagation(); }
+        try {
+          openSettingsModal();
+        } catch (err) {
+          console.error('პარამეტრების ფანჯარა ვერ გაიხსნა:', err);
+          showAppError('პარამეტრების ფანჯარა ვერ გაიხსნა: ' + (err?.message || 'უცნობი შეცდომა'));
+        }
+      };
+      $('#btn-settings').addEventListener('click', openSettingsSafely);
+      $('#btn-open-setup-banner').addEventListener('click', openSettingsSafely);
+      document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('#btn-open-setup-banner, #btn-settings');
+        if (trigger) openSettingsSafely(event);
+      }, true);
       $('#btn-close-settings').addEventListener('click', () => $('#modal-settings').classList.remove('open'));
       $('#btn-test-gemini').addEventListener('click', testGeminiModels);
       $('#btn-test-research-worker').addEventListener('click', testResearchWorker);
