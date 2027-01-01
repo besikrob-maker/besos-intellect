@@ -2859,7 +2859,8 @@ ${critiquesDump || 'არ არის'}
         const input = $('#research-worker-url');
         const badge = $('#research-worker-status');
         const output = $('#research-worker-result');
-        const raw = input.value.trim().replace(/\\/+$/, '');
+        let raw = input.value.trim();
+        while (raw.endsWith('/')) raw = raw.slice(0, -1);
         let base;
         try { base = new URL(raw); } catch {}
         if (!base || base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
