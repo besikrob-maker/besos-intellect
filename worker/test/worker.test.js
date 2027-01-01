@@ -30,7 +30,7 @@ test("health endpoint reports runtime mode and configuration without exposing se
     RESEARCH_ENABLED: "true",
     RESEARCH_KV: new MemoryKV(),
     GEMINI_API_KEY: "never-return-this",
-    GEMINI_MODEL: "gemini-2.5-flash",
+    GEMINI_MODEL: "gemini-3.5-flash-lite",
     RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789"
   });
   const body = await enabled.json();
@@ -98,7 +98,7 @@ test("preflight endpoint validates KV records without calling external services"
   const env = {
     RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token,
     RESEARCH_ENABLED: "false", GEMINI_API_KEY: "test-only",
-    GEMINI_MODEL: "gemini-2.5-flash", ALLOWED_FEED_HOSTS: "news.google.com",
+    GEMINI_MODEL: "gemini-3.5-flash-lite", ALLOWED_FEED_HOSTS: "news.google.com",
     APP_ORIGIN: "https://besikrob-maker.github.io"
   };
   const unauthorized = await worker.fetch(new Request("https://worker.example/api/preflight"), env);
@@ -208,7 +208,7 @@ test("latest endpoint supports only configured CORS preflight", async () => {
 });
 
 test("model name is constrained", () => {
-  assert.equal(safeModel("gemini-2.5-flash"), "gemini-2.5-flash");
+  assert.equal(safeModel("gemini-3.5-flash-lite"), "gemini-3.5-flash-lite");
   assert.equal(safeModel("../secret"), null);
   assert.equal(safeModel(""), null);
 });
@@ -311,7 +311,7 @@ test("disabled, missing topics, and missing feeds update the visible status with
   await kv.put("research:topics", JSON.stringify([]));
   assert.equal((await runResearch({
     RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash"
+    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite"
   }, time)).status, "no_topics");
   assert.equal(JSON.parse(await kv.get("research:last-status")).status, "no_topics");
 
@@ -319,7 +319,7 @@ test("disabled, missing topics, and missing feeds update the visible status with
   await kv.put("research:feeds", JSON.stringify([]));
   assert.equal((await runResearch({
     RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash"
+    GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite"
   }, time)).status, "no_feeds");
   assert.equal(JSON.parse(await kv.get("research:last-status")).status, "no_feeds");
   assert.equal(await kv.get("research:latest"), "previous-good-result");
@@ -341,7 +341,7 @@ test("feed fetch does not follow redirects to unapproved hosts", async () => {
   try {
     const result = await runResearch({
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     }, Date.UTC(2026, 11, 31));
     assert.equal(result.status, "no_feed_entries");
@@ -366,7 +366,7 @@ test("quota response does not overwrite last successful result", async () => {
   try {
     const result = await runResearch({
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     }, Date.UTC(2026, 11, 31));
     assert.equal(result.status, "quota_limited");
@@ -397,7 +397,7 @@ test("successful run stores provenance and blocks a second same-day run", async 
   try {
     const env = {
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     };
     const time = Date.UTC(2026, 11, 31, 5);
@@ -430,7 +430,7 @@ test("model response body is bounded and preserves the last successful result", 
   try {
     await assert.rejects(runResearch({
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     }, Date.UTC(2026, 11, 31)), /model_response_too_large/);
     assert.equal(await kv.get("research:latest"), "previous-good-result");
@@ -449,7 +449,7 @@ test("malformed model JSON is rejected without replacing the last successful res
   try {
     await assert.rejects(runResearch({
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     }, Date.UTC(2026, 11, 31)), /model_response_invalid_json/);
     assert.equal(await kv.get("research:latest"), "previous-good-result");
@@ -472,7 +472,7 @@ test("Gemini network failure is reported and preserves the last successful resul
   try {
     const result = await runResearch({
       RESEARCH_ENABLED: "true", RESEARCH_KV: kv,
-      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-2.5-flash",
+      GEMINI_API_KEY: "test-only", GEMINI_MODEL: "gemini-3.5-flash-lite",
       ALLOWED_FEED_HOSTS: "news.google.com"
     }, Date.UTC(2026, 11, 31));
     assert.deepEqual(result, { status: "upstream_unavailable" });
