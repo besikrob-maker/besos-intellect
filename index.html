@@ -682,7 +682,8 @@
       justify-content: center;
       z-index: 100;
     }
-    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open, .modal-backdrop:target { display: flex; }
+    a.btn, a.icon-btn { text-decoration: none; }
 
     @media (min-width: 640px) {
       .modal-backdrop { align-items: center; padding: 16px; }
@@ -918,7 +919,7 @@
             <button class="icon-btn" id="btn-history" title="ისტორია" aria-label="ისტორია">🕘 ისტორია</button>
             <button class="icon-btn" id="btn-profile" title="პიროვნული პროფილი" aria-label="პიროვნული პროფილი">🧠 პროფილი</button>
             <button class="icon-btn" id="btn-knowledge" title="ცოდნის ბაზა" aria-label="ცოდნის ბაზა">📚 ცოდნის ბაზა</button>
-            <button class="icon-btn primary-outline" id="btn-settings" onclick="window.beroOpenSettingsFallback()">⚙️ API კავშირები</button>
+            <a class="icon-btn primary-outline" id="btn-settings" href="#modal-settings" role="button">⚙️ API კავშირები</a>
           </div>
           <div class="app-menu-heading">AI კავშირების სტატუსი</div>
           <div class="status-strip" id="status-strip" aria-label="ინტეგრაციების სტატუსი"></div>
@@ -951,7 +952,7 @@
             ამჟამად უფასო ოფიციალური API (გადახდის ბარათის გარეშე) ხელმისაწვდომია <strong>Google Gemini</strong>-სა და მეორე AI პროვაიდერისთვის (Groq / OpenRouter-ით).
           </p>
           <div class="btn-row">
-            <button class="btn primary sm" id="btn-open-setup-banner" type="button" onclick="window.beroOpenSettingsFallback()">⚙️ უფასო API-ების დაყენება</button>
+            <a class="btn primary sm" id="btn-open-setup-banner" href="#modal-settings" role="button">⚙️ უფასო API-ების დაყენება</a>
           </div>
         </div>
 
@@ -1059,7 +1060,7 @@
     <div class="modal-sheet">
       <div class="modal-head">
         <div class="modal-title" id="settings-title">⚙️ უფასო ინტეგრაციების მართვა</div>
-        <button class="icon-btn" id="btn-close-settings" aria-label="დახურვა" onclick="document.getElementById(&quot;modal-settings&quot;).classList.remove(&quot;open&quot;)">✕</button>
+        <a class="icon-btn" id="btn-close-settings" href="#" role="button" aria-label="დახურვა">✕</a>
       </div>
       <div class="modal-body">
         <div class="hint">
