@@ -340,7 +340,7 @@ export default {
       if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
       return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
-    if (url.pathname !== "/api/latest") return response({ error: "not_found" }, 404);
+    if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight") return response({ error: "not_found" }, 404);
     if (request.method === "OPTIONS") {
       if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
       return new Response(null, {
@@ -365,6 +365,35 @@ export default {
     if (!suppliedToken || suppliedToken.length !== env.RESEARCH_ACCESS_TOKEN.length ||
         !constantTimeEqual(suppliedToken, env.RESEARCH_ACCESS_TOKEN)) {
       return response({ error: "unauthorized" }, 401);
+    }
+
+    if (url.pathname === "/api/preflight") {
+      // Read-only validation: inspect KV shape without fetching feeds or calling Gemini.
+      try {
+        const topics = await readTopics(env.RESEARCH_KV);
+        const feeds = await readFeeds(env.RESEARCH_KV, env.ALLOWED_FEED_HOSTS);
+        return new Response(JSON.stringify({
+          status: "ok",
+          researchEnabled: env.RESEARCH_ENABLED === "true",
+          geminiConfigured: Boolean(env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL)),
+          topics: { valid: true, count: topics.length },
+          feeds: {
+            valid: true,
+            count: feeds.length,
+            hosts: feeds.map(value => new URL(value).hostname)
+          },
+          safeToEnable: false
+        }), { headers: { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store, max-age=0", ...(allowedOrigin ? { "access-control-allow-origin": env.APP_ORIGIN } : {}) } });
+      } catch (error) {
+        const code = String(error?.message || "kv_validation_failed");
+        const known = ["topics_invalid_json", "topics_invalid_shape", "feeds_invalid_json", "feeds_invalid_shape", "feed_url_invalid", "feed_host_not_allowed"];
+        return new Response(JSON.stringify({
+          status: "invalid",
+          researchEnabled: env.RESEARCH_ENABLED === "true",
+          code: known.includes(code) ? code : "kv_read_failed",
+          safeToEnable: false
+        }), { status: code === "kv_read_failed" ? 503 : 200, headers: { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store, max-age=0", ...(allowedOrigin ? { "access-control-allow-origin": env.APP_ORIGIN } : {}) } });
+      }
     }
 
     const record = await env.RESEARCH_KV.get("research:latest");
