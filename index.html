@@ -1149,7 +1149,7 @@
           <label class="field-label" for="research-worker-token">პირადი წვდომის გასაღები (Worker-ის secret)</label>
           <input class="input" id="research-worker-token" type="password" autocomplete="off" placeholder="შეიყვანეთ თქვენი საიდუმლო გასაღები" />
           <div class="hint">გასაღები უნდა ემთხვეოდეს Cloudflare Worker-ის RESEARCH_ACCESS_TOKEN secret-ს. ის ინახება მხოლოდ ამ ბრაუზერის ლოკალურ პარამეტრებში; არ ჩაწეროთ GitHub-ში ან საჯარო კოდში.</div>
-          <div class="btn-row"><button class="btn sm" id="btn-test-research-worker" type="button">🔄 კავშირის შემოწმება და კვლევის მიღება</button></div>
+          <div class="btn-row"><button class="btn sm" id="btn-test-research-worker" type="button">🔄 კავშირის შემოწმება და კვლევის მიღება</button><button class="btn sm" id="btn-test-research-preflight" type="button">🧪 KV-ის შემოწმება (AI-ის გარეშე)</button></div>
           <div class="hint" id="research-worker-result" aria-live="polite">მისამართის დამატების შემდეგ აქ გამოჩნდება Worker-ის სტატუსი და ბოლო კვლევა. თუ აპი ტელეფონში file:// ფაილად იხსნება, Worker-ის APP_ORIGIN უნდა იყოს "null"; მონაცემებზე წვდომას იცავს პირადი token. HTTPS ჰოსტინგის შემთხვევაში APP_ORIGIN უნდა ემთხვეოდეს აპის ზუსტ HTTPS origin-ს.</div>
         </div>
         <div class="hint" style="border:1px solid var(--border);border-radius:12px;padding:10px;margin:12px 0;">
@@ -2855,6 +2855,58 @@ ${critiquesDump || 'არ არის'}
           output.textContent = 'კავშირი ვერ შედგა: ' + String(error?.message || error).slice(0, 260) + '. შეამოწმეთ HTTPS მისამართი, APP_ORIGIN/CORS და Worker-ის განთავსება.';
         }
       }
+      async function testResearchPreflight() {
+        const input = $('#research-worker-url');
+        const badge = $('#research-worker-status');
+        const output = $('#research-worker-result');
+        const raw = input.value.trim().replace(/\\/+$/, '');
+        let base;
+        try { base = new URL(raw); } catch {}
+        if (!base || base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
+          badge.className = 'badge off'; badge.textContent = 'არასწორი მისამართი';
+          output.textContent = 'შეიყვანეთ Worker-ის სრული HTTPS origin, ბილიკისა და დამატებითი პარამეტრების გარეშე.'; return;
+        }
+        const token = $('#research-worker-token').value.trim();
+        if (token.length < 32) {
+          badge.className = 'badge off'; badge.textContent = 'გასაღები აკლია';
+          output.textContent = 'KV-ის შემოწმებისთვის საჭიროა Worker-ის პირადი წვდომის გასაღები (მინიმუმ 32 სიმბოლო).'; return;
+        }
+        const btn = $('#btn-test-research-preflight');
+        btn.disabled = true;
+        const oldText = btn.textContent;
+        btn.textContent = '⏳ მოწმდება...';
+        output.textContent = 'ვამოწმებ KV ჩანაწერებს. Gemini არ გამოიძახება და კვლევა არ ჩაირთვება.';
+        try {
+          const res = await fetchWithTimeout(base.origin + '/api/preflight', {
+            method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+            headers: { 'Authorization': 'Bearer ' + token }
+          }, 12000);
+          const data = await res.json();
+          if (res.status === 404) throw new Error('Worker-ის ახალი ვერსია ჯერ არ არის განთავსებული. განაახლეთ Worker Cloudflare-ზე და სცადეთ ხელახლა.');
+          if (!res.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+          if (data?.status !== 'ok') {
+            badge.className = 'badge off'; badge.textContent = 'KV-ის შეცდომა';
+            output.textContent = 'KV შემოწმება ვერ გაიარა: ' + (data?.code || 'უცნობი შეცდომა') + '. კვლევა გამორთული დატოვეთ.';
+            return;
+          }
+          badge.className = 'badge wait';
+          badge.textContent = 'KV შემოწმებულია — კვლევა გამორთულია';
+          output.textContent = 'KV ჩანაწერები სწორ ფორმატშია.\nთემები: ' + data.topics.count +
+            '\nFeed-ები: ' + data.feeds.count +
+            '\nFeed დომენები: ' + (data.feeds.hosts || []).join(', ') +
+            '\nGemini Secret: ' + (data.geminiConfigured ? 'კონფიგურირებულია' : 'არ არის დადასტურებული') +
+            '\nკვლევა ჩართულია: ' + (data.researchEnabled ? 'კი' : 'არა') +
+            '\n\nეს შემოწმება არ ამოწმებს RSS წყაროების რეალურ ხელმისაწვდომობას და თავისთავად კვლევის ჩართვის ნებართვა არ არის.';
+        } catch (error) {
+          badge.className = 'badge off'; badge.textContent = 'შემოწმება ვერ შესრულდა';
+          output.textContent = 'KV შემოწმება ვერ შესრულდა: ' + String(error?.message || error).slice(0, 260) +
+            '. შეამოწმეთ Worker-ის განთავსება, HTTPS მისამართი და APP_ORIGIN/CORS.';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldText;
+        }
+      }
+
       async function testGeminiModels() {
         const key = $('#key-gemini').value.trim();
         const badge = $('#cfg-status-gemini');
@@ -3821,6 +3873,7 @@ ${corpus}`;
       $('#btn-close-settings').addEventListener('click', () => $('#modal-settings').classList.remove('open'));
       $('#btn-test-gemini').addEventListener('click', testGeminiModels);
       $('#btn-test-research-worker').addEventListener('click', testResearchWorker);
+      $('#btn-test-research-preflight').addEventListener('click', testResearchPreflight);
       $('#btn-test-meta').addEventListener('click', testMetaModels);
 
       $('#provider-meta').addEventListener('change', (e) => {
