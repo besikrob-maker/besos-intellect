@@ -166,6 +166,27 @@ test("latest endpoint rejects opaque local-file origins", async () => {
   assert.deepEqual(await res.json(), { error: "origin_not_allowed" });
 });
 
+test("opaque local-file origin is allowed only when explicitly configured as null", async () => {
+  const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "null" };
+  const health = await worker.fetch(new Request("https://worker.example/health", {
+    headers: { Origin: "null" }
+  }), env);
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get("access-control-allow-origin"), "null");
+
+  const preflight = await worker.fetch(new Request("https://worker.example/api/latest", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "null",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "authorization"
+    }
+  }), env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "null");
+  assert.match(preflight.headers.get("access-control-allow-headers"), /authorization/i);
+});
+
 test("latest endpoint rejects preflight from an unapproved origin", async () => {
   const env = { RESEARCH_KV: new MemoryKV(), APP_ORIGIN: "https://besikrob-maker.github.io" };
   const res = await worker.fetch(new Request("https://worker.example/api/latest", {
