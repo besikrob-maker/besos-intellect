@@ -340,7 +340,7 @@ export default {
       if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
       return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
-    if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight") return response({ error: "not_found" }, 404);
+    if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight" && url.pathname !== "/api/feed-check") return response({ error: "not_found" }, 404);
     if (request.method === "OPTIONS") {
       if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
       return new Response(null, {
@@ -393,6 +393,45 @@ export default {
           code: known.includes(code) ? code : "kv_read_failed",
           safeToEnable: false
         }), { status: code === "kv_read_failed" ? 503 : 200, headers: { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store, max-age=0", ...(allowedOrigin ? { "access-control-allow-origin": env.APP_ORIGIN } : {}) } });
+      }
+    }
+
+    if (url.pathname === "/api/feed-check") {
+      // Read-only RSS availability check. Never calls Gemini or writes to KV.
+      try {
+        const feeds = await readFeeds(env.RESEARCH_KV, env.ALLOWED_FEED_HOSTS);
+        const results = [];
+        for (const feed of feeds) {
+          const host = new URL(feed).hostname;
+          const checked = await fetchFeedEntries([feed]);
+          const error = checked.errors[0];
+          results.push({
+            host,
+            ok: !error,
+            status: error ? error.status : 200,
+            entries: checked.entries.length
+          });
+        }
+        return new Response(JSON.stringify({
+          status: "ok",
+          researchEnabled: env.RESEARCH_ENABLED === "true",
+          feeds: results,
+          totals: {
+            checked: results.length,
+            available: results.filter(item => item.ok).length,
+            entries: results.reduce((sum, item) => sum + item.entries, 0)
+          },
+          readOnly: true
+        }), { headers: { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store, max-age=0", ...(allowedOrigin ? { "access-control-allow-origin": env.APP_ORIGIN } : {}) } });
+      } catch (error) {
+        const code = String(error?.message || "feed_check_failed");
+        const known = ["feeds_invalid_json", "feeds_invalid_shape", "feed_url_invalid", "feed_host_not_allowed"];
+        return new Response(JSON.stringify({
+          status: "invalid",
+          code: known.includes(code) ? code : "feed_check_failed",
+          researchEnabled: env.RESEARCH_ENABLED === "true",
+          readOnly: true
+        }), { status: known.includes(code) ? 200 : 503, headers: { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store, max-age=0", ...(allowedOrigin ? { "access-control-allow-origin": env.APP_ORIGIN } : {}) } });
       }
     }
 
