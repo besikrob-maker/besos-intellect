@@ -116,6 +116,55 @@ test("preflight endpoint validates KV records without calling external services"
   });
 });
 
+test("feed-check endpoint verifies RSS availability without Gemini or KV writes", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  const token = "test-token-012345678901234567890123456789";
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async url => {
+    requests++;
+    assert.equal(String(url), "https://news.google.com/rss");
+    return new Response('<rss><channel><item><title>Available story</title><link>https://example.org/story</link></item></channel></rss>', { status: 200 });
+  };
+  try {
+    const env = { RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token, ALLOWED_FEED_HOSTS: "news.google.com", RESEARCH_ENABLED: "false" };
+    const unauthorized = await worker.fetch(new Request("https://worker.example/api/feed-check"), env);
+    assert.equal(unauthorized.status, 401);
+    const before = new Map(kv.data);
+    const valid = await worker.fetch(new Request("https://worker.example/api/feed-check", {
+      headers: { Authorization: `Bearer ${token}` }
+    }), env);
+    assert.equal(valid.status, 200);
+    assert.deepEqual(await valid.json(), {
+      status: "ok", researchEnabled: false,
+      feeds: [{ host: "news.google.com", ok: true, status: 200, entries: 1 }],
+      totals: { checked: 1, available: 1, entries: 1 },
+      readOnly: true
+    });
+    assert.equal(requests, 1);
+    assert.deepEqual([...kv.data], [...before]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("feed-check endpoint reports unavailable feeds without exposing feed URLs", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  const token = "test-token-012345678901234567890123456789";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 503 });
+  try {
+    const res = await worker.fetch(new Request("https://worker.example/api/feed-check", {
+      headers: { Authorization: `Bearer ${token}` }
+    }), { RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token, ALLOWED_FEED_HOSTS: "news.google.com" });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.feeds[0].ok, false);
+    assert.equal(body.feeds[0].status, 503);
+    assert.doesNotMatch(JSON.stringify(body), /https:\\/\\/news\\.google\\.com/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("preflight endpoint reports invalid KV without exposing stored values", async () => {
   const kv = new MemoryKV();
   await kv.put("research:topics", JSON.stringify(["AI"]));
