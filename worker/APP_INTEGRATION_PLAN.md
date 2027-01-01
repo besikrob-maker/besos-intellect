@@ -4,21 +4,18 @@
 
 The complete V6.0 app is synchronized to GitHub's `main/index.html`. The latest duplicate-backup-ID fix is merged in PR #40, and the Cloudflare Workers production build for commit `7c167fe22c5f9876372d0bfb986a04092c9aa4ce` completed successfully. This confirms the build, not a verified public app URL or a live research Worker. The user also has a downloadable HTML delivery path; Android Chrome end-to-end testing remains outstanding.
 
-A local `file://` document has an opaque browser origin (commonly serialized as `null`). It is not a stable HTTPS origin and must not be added as an allowed Worker origin.
+A local `file://` document has an opaque browser origin (commonly serialized as `null`). The current Worker implementation can explicitly allow `APP_ORIGIN = "null"` for this mode, but that is not an identity boundary: `/api/latest` must remain protected by `RESEARCH_ACCESS_TOKEN`. A hosted HTTPS app should instead use its exact HTTPS origin.
 
 ## CORS and origin policy
 
-The Worker accepts browser requests only when the request's `Origin` exactly matches the configured `APP_ORIGIN`. The current configuration intentionally leaves `APP_ORIGIN` empty. The Worker rejects opaque `Origin: null` and any unapproved browser origin.
-
-Do not solve local-file integration by enabling wildcard CORS or allowing the literal `null` origin. CORS is not authentication, and an unrestricted policy would make the public research endpoint readable from arbitrary websites. The endpoint is limited to public, non-personal research data.
+The Worker accepts browser requests only when the request's `Origin` exactly matches the configured `APP_ORIGIN`. For the currently used Android local-file app, configure `APP_ORIGIN = "null"`; the browser's opaque origin is then allowed for CORS, while the bearer token remains the actual access control. Never use wildcard CORS. Any ordinary non-null origin must exactly match the configured value.
 
 Preferred deployment model:
 
-1. Safely synchronize the complete, validated app to the repository without losing the existing prototype or backup.
-2. Host the complete app over HTTPS.
-3. Verify the exact deployed origin (scheme, hostname, and optional port).
-4. Set `APP_ORIGIN` to that exact origin and keep research disabled during the first deployment.
-5. Test the Worker from Android Chrome and confirm an unapproved origin is rejected.
+1. Keep the Android local-file mode working with `APP_ORIGIN = "null"` and a strong `RESEARCH_ACCESS_TOKEN`, or host the app over HTTPS.
+2. If hosted over HTTPS, set `APP_ORIGIN` to that exact origin (scheme, hostname, and optional port).
+3. Keep research disabled during first deployment and configuration checks.
+4. Test the Worker from Android Chrome and confirm that the app can read `/api/latest` only when it supplies the bearer token.
 
 ## Client integration requirements
 
