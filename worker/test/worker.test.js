@@ -90,6 +90,51 @@ test("latest endpoint requires a configured bearer token and rejects missing or 
   assert.equal(valid.status, 200);
 });
 
+test("preflight endpoint validates KV records without calling external services", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI", "მეცნიერება"]));
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  const token = "test-token-012345678901234567890123456789";
+  const env = {
+    RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token,
+    RESEARCH_ENABLED: "false", GEMINI_API_KEY: "test-only",
+    GEMINI_MODEL: "gemini-2.5-flash", ALLOWED_FEED_HOSTS: "news.google.com",
+    APP_ORIGIN: "https://besikrob-maker.github.io"
+  };
+  const unauthorized = await worker.fetch(new Request("https://worker.example/api/preflight"), env);
+  assert.equal(unauthorized.status, 401);
+  const valid = await worker.fetch(new Request("https://worker.example/api/preflight", {
+    headers: { Authorization: `Bearer ${token}`, Origin: env.APP_ORIGIN }
+  }), env);
+  assert.equal(valid.status, 200);
+  assert.equal(valid.headers.get("access-control-allow-origin"), env.APP_ORIGIN);
+  assert.deepEqual(await valid.json(), {
+    status: "ok", researchEnabled: false, geminiConfigured: true,
+    topics: { valid: true, count: 2 },
+    feeds: { valid: true, count: 1, hosts: ["news.google.com"] },
+    safeToEnable: false
+  });
+});
+
+test("preflight endpoint reports invalid KV without exposing stored values", async () => {
+  const kv = new MemoryKV();
+  await kv.put("research:topics", JSON.stringify(["AI"]));
+  await kv.put("research:feeds", JSON.stringify(["https://untrusted.example/rss"]));
+  const token = "test-token-012345678901234567890123456789";
+  const res = await worker.fetch(new Request("https://worker.example/api/preflight", {
+    headers: { Authorization: `Bearer ${token}` }
+  }), {
+    RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token,
+    RESEARCH_ENABLED: "false", ALLOWED_FEED_HOSTS: "news.google.com"
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, "invalid");
+  assert.equal(body.code, "feed_host_not_allowed");
+  assert.equal(body.safeToEnable, false);
+  assert.doesNotMatch(JSON.stringify(body), /untrusted\.example|AI/);
+});
+
 test("latest endpoint fails closed when access token secret is missing or too short", async () => {
   const missing = await worker.fetch(new Request("https://worker.example/api/latest"), { RESEARCH_KV: new MemoryKV() });
   assert.equal(missing.status, 503);
