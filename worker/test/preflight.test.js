@@ -16,7 +16,7 @@ id = "0123456789abcdef0123456789abcdef"
 RESEARCH_ENABLED = "false"
 ALLOWED_FEED_HOSTS = "news.google.com,export.arxiv.org"
 APP_ORIGIN = "https://besikrob-maker.github.io"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 `;
 
 test("preflight accepts a complete safe configuration while research remains disabled", () => {
