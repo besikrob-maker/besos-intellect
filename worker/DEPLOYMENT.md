@@ -89,7 +89,17 @@ npx wrangler kv key put --binding=RESEARCH_KV "research:feeds" '["https://news.g
 
 Feed-ის hostname აუცილებლად უნდა იყოს `ALLOWED_FEED_HOSTS`-ში. გამოიყენე მხოლოდ სანდო არხები; feed-ის ტექსტი არასანდო მონაცემად ითვლება.
 
-## 7. აპთან ინტეგრაცია და Cron-ის ჩართვა
+## 7. KV-ის უსაფრთხო შემოწმება (Gemini-ის გამოძახების გარეშე)
+
+აპის token-ით ავტორიზაციის შემდეგ Worker-ს აქვს read-only endpoint:
+
+`GET https://<worker-url>/api/preflight`
+
+ეს endpoint მხოლოდ კითხულობს `research:topics` და `research:feeds` ჩანაწერებს, ამოწმებს JSON ფორმას და feed hostname-ის allowlist-ს. ის **არ** უკავშირდება RSS წყაროებს, **არ** იძახებს Gemini-ს, **არ** წერს KV-ში და **არ** რთავს კვლევას. პასუხში ჩანს მხოლოდ ჩანაწერების რაოდენობა და feed hostname-ები — არა token, Gemini key ან topic-ების ტექსტი. `safeToEnable` განზრახ ყოველთვის `false`-ია: ეს შემოწმება მარტო საკმარისი არ არის კვლევის ჩასართავად.
+
+თუ პასუხია `status: "ok"`, KV ჩანაწერების ფორმატი სწორია. `status: "invalid"` შემთხვევაში `code` მიუთითებს შესამოწმებელ ჩანაწერზე. ეს endpoint არ ამოწმებს, რეალურად პასუხობს თუ არა RSS სერვერი.
+
+## 8. აპთან ინტეგრაცია და Cron-ის ჩართვა
 
 აპში დამატებულია Worker URL-ისა და პირადი token-ის ველები. `/api/latest` მოთხოვნა იყენებს `Authorization: Bearer ...`; token ინახება ამ ბრაუზერის localStorage-ში და არ არის ჩაშენებული HTML-ში. `file://` რეჟიმისთვის `APP_ORIGIN = "null"` იძლევა CORS preflight-ს, მაგრამ `null` origin თავისთავად არ ადგენს მომხმარებლის ვინაობას — რეალური დაცვა `RESEARCH_ACCESS_TOKEN`-ია.
 
