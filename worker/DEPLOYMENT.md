@@ -1,13 +1,13 @@
 # ფონური კვლევის უსაფრთხო განთავსების გეგმა
 
-ეს დოკუმენტი განთავსების თანმიმდევრობას აღწერს. სრული V6.0 აპი უკვე სინქრონიზებულია GitHub-ის `main/index.html`-ში და Cloudflare Workers production build წარმატებით დასრულდა. ეს თავისთავად არ ადასტურებს აპის საჯარო HTTPS მისამართს ან კვლევითი Worker-ის გაშვებას. **კვლევა არ ჩართო**, სანამ ზუსტი HTTPS აპის origin, რეალური KV namespace ID და Worker Secret არ იქნება დაყენებული და შემოწმებული. `file://` მისამართი CORS origin-ად არ გამოდგება.
+ეს დოკუმენტი განთავსების თანმიმდევრობას აღწერს. სრული V6.0 აპი სინქრონიზებულია GitHub-ის `main/index.html`-ში. Worker-ის საწყისი production განთავსება ადრე წარმატებით დასრულდა, თუმცა ბოლო კოდის commit-ის live deploy და კვლევის გაშვება ცალკე უნდა დადასტურდეს. **კვლევა არ ჩართო**, სანამ KV binding, `GEMINI_API_KEY`, `RESEARCH_ACCESS_TOKEN` და Android-იდან კავშირი არ შემოწმდება. Android-ზე ადგილობრივი `file://` რეჟიმისთვის `APP_ORIGIN = "null"` გამოიყენება; HTTPS ჰოსტინგისას კი ზუსტი HTTPS origin.
 
 ## 0. სავალდებულო წინაპირობები
 
 განთავსებამდე ყველა პუნქტი უნდა შესრულდეს:
 
 - V6.0 სრული აპი უკვე დევს `main/index.html`-ში; Cloudflare build წარმატებულია. ცალკე უნდა დადასტურდეს მომხმარებლისთვის ხელმისაწვდომი HTTPS URL და მისი ზუსტი origin.
-- დადასტურდეს აპის ზუსტი HTTPS origin, მაგალითად `https://app.example.com` (ბოლოში `/`-ის გარეშე).
+- აირჩიე აპის გაშვების რეჟიმი: ადგილობრივი Android `file://` ფაილისთვის `APP_ORIGIN = "null"`; HTTPS ჰოსტინგისთვის — ზუსტი origin, მაგალითად `https://app.example.com` (ბოლოში `/`-ის გარეშე).
 - დადასტურდეს, რომ Cloudflare ანგარიშში Worker-ის განთავსება და Workers KV ხელმისაწვდომია.
 - Google AI Studio-ში შემოწმდეს არჩეული Gemini მოდელის ხელმისაწვდომობა და Free Tier პირობები. უფასო კვოტა გარანტირებული არ არის.
 
@@ -41,7 +41,7 @@ npx wrangler kv namespace create RESEARCH_KV
 `worker/wrangler.toml`-ში:
 
 - `id` — რეალური KV namespace ID;
-- `APP_ORIGIN` — აპის დადასტურებული HTTPS origin ზუსტად, ბილიკისა და ბოლო slash-ის გარეშე;
+- `APP_ORIGIN` — ადგილობრივი HTML ფაილისთვის ზუსტად `"null"`; HTTPS ჰოსტინგისთვის — დადასტურებული origin ზუსტად, ბილიკისა და ბოლო slash-ის გარეშე;
 - `ALLOWED_FEED_HOSTS` — მხოლოდ იმ RSS/Atom დომენების hostname-ები, რომლებსაც ნამდვილად გამოიყენებ;
 - `GEMINI_MODEL` — AI Studio-ში შემოწმებული მოდელის ID;
 - `RESEARCH_ENABLED = "false"` — აუცილებლად უცვლელი დატოვე.
@@ -91,7 +91,7 @@ Feed-ის hostname აუცილებლად უნდა იყოს `A
 
 ## 7. აპთან ინტეგრაცია და Cron-ის ჩართვა
 
-აპის სამუშაო ფილიალში უკვე დამატებულია Worker URL-ისა და პირადი token-ის ველები. `/api/latest` მოთხოვნა იყენებს `Authorization: Bearer ...`; token ინახება ამ ბრაუზერის localStorage-ში და არ არის ჩაშენებული HTML-ში. `file://` რეჟიმისთვის `APP_ORIGIN = "null"` იძლევა CORS preflight-ს, მაგრამ `null` origin თავისთავად არ ადგენს მომხმარებლის ვინაობას — რეალური დაცვა `RESEARCH_ACCESS_TOKEN`-ია.
+აპში დამატებულია Worker URL-ისა და პირადი token-ის ველები. `/api/latest` მოთხოვნა იყენებს `Authorization: Bearer ...`; token ინახება ამ ბრაუზერის localStorage-ში და არ არის ჩაშენებული HTML-ში. `file://` რეჟიმისთვის `APP_ORIGIN = "null"` იძლევა CORS preflight-ს, მაგრამ `null` origin თავისთავად არ ადგენს მომხმარებლის ვინაობას — რეალური დაცვა `RESEARCH_ACCESS_TOKEN`-ია.
 
 Worker-ის განთავსების შემდეგ Android Chrome-ში შეიყვანე Worker URL და იგივე token აპის პარამეტრებში, შემდეგ გაუშვი კავშირის შემოწმება. შეამოწმე, რომ token-ის გარეშე `/api/latest` აბრუნებს 401-ს, ხოლო სწორი token-ით აპი იღებს პასუხს. `RESEARCH_ENABLED` ამ ეტაპზეც დატოვე false.
 
