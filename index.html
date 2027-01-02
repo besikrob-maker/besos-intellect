@@ -4208,6 +4208,18 @@ ${corpus}`;
       $('#btn-save-knowledge').addEventListener('click', saveCurrentToKnowledge);
       $('#knowledge-search').addEventListener('input', renderKnowledgeList);
       $('#knowledge-list').addEventListener('click', (event) => {
+        const relationAccept = event.target.closest('[data-knowledge-relation-accept]');
+        const relationReject = event.target.closest('[data-knowledge-relation-reject]');
+        if (relationAccept || relationReject) {
+          const button = relationAccept || relationReject;
+          kbReviewSuggestedRelation(
+            button.dataset.knowledgeRelationAccept || button.dataset.knowledgeRelationReject,
+            button.dataset.knowledgeRelationTarget,
+            button.dataset.knowledgeRelationType,
+            relationAccept ? 'accepted' : 'rejected'
+          );
+          return;
+        }
         const open = event.target.closest('[data-knowledge-open]');
         const del = event.target.closest('[data-knowledge-delete]');
         const correct = event.target.closest('[data-knowledge-correct]');
