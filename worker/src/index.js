@@ -4,6 +4,8 @@ const MAX_OUTPUT_CHARS = 12000;
 const MAX_MODEL_RESPONSE_BYTES = 256000;
 const DEFAULT_FEEDS = [
   "https://feeds.bbci.co.uk/news/technology/rss.xml",
+  "https://feeds.bbci.co.uk/news/business/rss.xml",
+  "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
   "https://export.arxiv.org/rss/cs.AI"
 ];
 
