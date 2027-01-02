@@ -5,6 +5,7 @@ The output retains the exact legacy records in legacyBackup so migration is
 reversible. No source URL is treated as proof that a claim is true.
 """
 import argparse
+import ipaddress
 import json
 import re
 import sys
@@ -48,6 +49,18 @@ def safe_url(value):
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return None
         if parsed.port not in (None, 80, 443):
+            return None
+        host = parsed.hostname.rstrip(".").lower()
+        if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+            return None
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and (
+            address.is_private or address.is_loopback or address.is_link_local
+            or address.is_reserved or address.is_unspecified
+        ):
             return None
         return value.strip()
     except ValueError:
