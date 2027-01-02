@@ -65,7 +65,8 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(sources, [])
         claim = next(x for x in result["records"] if x["type"] == "claim")
         self.assertNotIn("evidenceIds", claim)
-        self.assertTrue(any("ignored invalid evidence URL" in warning
+        self.assertTrue(any("credential-bearing evidence URL excluded" in warning
+                            and "remains in legacyBackup" in warning
                             for warning in result["migrationReport"]["warnings"]))
         # The reversible legacy backup is intentionally byte-for-byte data-preserving.
         self.assertEqual(result["legacyBackup"], legacy)
