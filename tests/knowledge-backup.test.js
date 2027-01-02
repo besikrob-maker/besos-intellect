@@ -363,6 +363,17 @@ test('Bero AI project name is recognized by the knowledge category classifier', 
   assert.equal(categorySandbox.classifyCategory('Bero AI'), 'პროექტი');
 });
 
+test('app, Worker config and deployment workflow share one build version', () => {
+  const workerConfig = fs.readFileSync(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
+  const deployWorkflow = fs.readFileSync(new URL('../.github/workflows/deploy-worker.yml', import.meta.url), 'utf8');
+  const appVersion = html.match(/expectedWorkerBuild='([^']+)'/)?.[1];
+  const configVersion = workerConfig.match(/^BUILD_VERSION = "([^"]+)"/m)?.[1];
+  const deployVersion = deployWorkflow.match(/EXPECTED_BUILD_VERSION: ([^\n]+)/)?.[1].trim();
+  assert.ok(appVersion);
+  assert.equal(configVersion, appVersion);
+  assert.equal(deployVersion, appVersion);
+});
+
 test('legacy backup records without relations remain unchanged in shape', () => {
   const cleaned = sandbox.cleanBackupKnowledge({
     id: 'legacy-1', question: 'Q', content: 'A'
