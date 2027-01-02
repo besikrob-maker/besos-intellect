@@ -3283,6 +3283,29 @@ ${critiquesDump || 'არ არის'}
         return true;
       }
 
+      function kbDeleteKnowledgeRecord(id) {
+        const all = loadKnowledge().map(kbEnrich);
+        const deleted = all.find(item => String(item.id) === String(id));
+        if (!deleted) return false;
+        const now = new Date().toISOString();
+        const updated = all.filter(item => String(item.id) !== String(id)).map(item => {
+          const relations = Array.isArray(item.relations) ? item.relations : [];
+          const removed = relations.filter(relation => String(relation.targetId) === String(id));
+          if (!removed.length) return item;
+          const previous = removed.map(relation => `${relation.type}: ${relation.reason}`).join(' | ');
+          const note = `მომხმარებელმა წაშალა დაკავშირებული ჩანაწერი „${deleted.question || deleted.id}“. მასზე მიმავალი კავშირები მოიხსნა, ხოლო მათი ისტორია შენარჩუნდა: ${previous}`.slice(0, 3000);
+          return {
+            ...item,
+            relations: relations.filter(relation => String(relation.targetId) !== String(id)),
+            learning: kbRecordLearning(item, 'დაკავშირებული ჩანაწერი წაიშალა', note),
+            updatedAt: now
+          };
+        });
+        if (!saveKnowledge(updated)) return false;
+        renderKnowledgeList();
+        return true;
+      }
+
       function kbAcceptedRelationContext(item, all) {
         const labels = {
           supports: 'ამყარებს', contradicts: 'ეწინააღმდეგება', refines: 'აზუსტებს',
