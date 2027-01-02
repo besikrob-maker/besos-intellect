@@ -49,6 +49,13 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(claim["title"], "Actual question")
         self.assertEqual(claim["content"], "Actual question")
 
+    def test_malformed_authority_url_is_reported_not_crashing_migration(self):
+        result = m.migrate([{"id": "bad-url", "question": "Q", "content": "A",
+                             "evidence": [{"url": "https://[broken"}]}])
+        self.assertEqual(len(result["records"]), 1)
+        self.assertTrue(any("ignored invalid evidence URL" in warning
+                            for warning in result["migrationReport"]["warnings"]))
+
     def test_invalid_url_not_promoted(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "evidence": [{"url": "javascript:alert(1)"}]}]
         result = m.migrate(legacy)
