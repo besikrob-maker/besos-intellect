@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const start = html.indexOf('function cleanBackupText(');
+const end = html.indexOf('\n      function cleanBackupRound(', start);
+assert.notEqual(start, -1, 'cleanBackupText must exist in index.html');
+assert.notEqual(end, -1, 'cleanBackupKnowledge must end before cleanBackupRound');
+const helpers = html.slice(start, end);
+const sandbox = { URL, Date };
+vm.runInNewContext(helpers + '\nglobalThis.cleanBackupKnowledge = cleanBackupKnowledge;', sandbox);
+
+test('backup cleaner preserves valid typed relations without altering legacy fields', () => {
+  const input = {
+    id: 'claim-a',
+    question: 'Original question',
+    content: 'Original content',
+    relations: [{
+      targetId: 'claim-b',
+      type: 'supports',
+      createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user',
+      status: 'proposed',
+      reason: 'Relevant supporting context.',
+      confidence: 0.75
+    }]
+  };
+  const cleaned = sandbox.cleanBackupKnowledge(input, 0);
+  assert.equal(cleaned.question, 'Original question');
+  assert.equal(cleaned.content, 'Original content');
+  assert.deepEqual(JSON.parse(JSON.stringify(cleaned.relations)), input.relations);
+});
+
+test('backup cleaner rejects malformed and self-referencing typed relations', () => {
+  const input = {
+    id: 'claim-a',
+    question: 'Q',
+    content: 'A',
+    relations: [
+      { targetId: 'claim-a', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+        provenance: 'user', status: 'proposed', reason: 'Self link.' },
+      { targetId: 'claim-b', type: 'unknown', createdAt: '2027-01-02T10:00:00Z',
+        provenance: 'user', status: 'proposed', reason: 'Unknown type.' },
+      { targetId: 'claim-c', type: 'supports', createdAt: 'not-a-date',
+        provenance: 'user', status: 'proposed', reason: 'Bad date.' },
+      null
+    ]
+  };
+  const cleaned = sandbox.cleanBackupKnowledge(input, 0);
+  assert.equal(cleaned.relations.length, 0);
+});
+
+test('legacy backup records without relations remain unchanged in shape', () => {
+  const cleaned = sandbox.cleanBackupKnowledge({
+    id: 'legacy-1', question: 'Q', content: 'A'
+  }, 0);
+  assert.equal(Object.hasOwn(cleaned, 'relations'), false);
+});
