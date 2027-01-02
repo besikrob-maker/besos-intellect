@@ -19,12 +19,13 @@
 
 ერთჯერადი მომზადება:
 
-1. Cloudflare Dashboard-ში შექმენი API Token შაბლონით **Edit Cloudflare Workers** და შეზღუდე მხოლოდ იმ ანგარიშით/Worker-ით, სადაც besos-intelligence მდებარეობს. Cloudflare-ის დოკუმენტაციაც CI deploy-ისთვის API Token-სა და Account ID-ს მოითხოვს.
-2. GitHub რეპოზიტორიაში გახსენი **Settings → Secrets and variables → Actions → New repository secret**.
-3. დაამატე ორი secret:
+1. Android Chrome-ში გახსენი [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens), შექმენი token შაბლონით **Edit Cloudflare Workers** და შეზღუდე იმ ანგარიშით, სადაც besos-intelligence მდებარეობს. Token მხოლოდ შენ შეინახე — ჩატში არ გამომიგზავნო.
+2. Cloudflare Dashboard-ის Workers & Pages გვერდიდან დააკოპირე **Account ID**.
+3. გახსენი [GitHub Actions Secrets](https://github.com/besikrob-maker/besos-intellect/settings/secrets/actions) და აირჩიე **New repository secret**.
+4. დაამატე ორი secret:
    - **CLOUDFLARE_API_TOKEN** — ახლად შექმნილი deploy token;
    - **CLOUDFLARE_ACCOUNT_ID** — Cloudflare Account ID.
-4. შემდეგ გახსენი **Actions → Deploy Cloudflare Worker → Run workflow**. მომავალში worker/ საქაღალდეში ცვლილებები ავტომატურად გაუშვებს deploy-ს, თუ ეს secrets არსებობს.
+5. გახსენი [Deploy Cloudflare Worker](https://github.com/besikrob-maker/besos-intellect/actions/workflows/deploy-worker.yml) და დააჭირე **Run workflow**. მომავალში worker/ საქაღალდეში ცვლილებები ავტომატურად გაუშვებს deploy-ს, თუ ეს secrets არსებობს.
 
 ეს ორი GitHub secret მხოლოდ განთავსებისთვისაა. GEMINI_API_KEY და RESEARCH_ACCESS_TOKEN დატოვე Cloudflare Worker Secrets-ში; ისინი GitHub-ში არ გადაიტანო და ჩატში არავის გაუზიარო. თუ GitHub secrets ჯერ არ დაგიმატებია, workflow deploy-ს გამოტოვებს და ამის შესახებ შეტყობინებას დატოვებს.
 
