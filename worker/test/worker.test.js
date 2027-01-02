@@ -37,7 +37,7 @@ test("health endpoint reports runtime mode and configuration without exposing se
   assert.deepEqual(body, {
     status: "ok", mode: "scheduled_research", researchEnabled: true, configured: true
   });
-  assert.doesNotMatch(JSON.stringify(body), /https:\/\/news\.google\.com/);
+    assert.doesNotMatch(JSON.stringify(body), /https:\/\/news\.google\.com/);
 });
 
 test("health endpoint supports configured CORS and rejects unapproved origins", async () => {
