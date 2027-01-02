@@ -158,9 +158,7 @@ async function readFeeds(kv, allowedHosts) {
 }
 
 async function fetchFeedEntries(feedUrls) {
-  const all = [];
-  const errors = [];
-  for (const url of feedUrls) {
+  const results = await Promise.all(feedUrls.map(async url => {
     try {
       const res = await fetch(url, {
         headers: { "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml" },
@@ -168,20 +166,22 @@ async function fetchFeedEntries(feedUrls) {
         signal: AbortSignal.timeout(8000)
       });
       if (!res.ok || res.status >= 300) {
-        errors.push({ feed: url, status: res.status });
-        continue;
+        return { error: { feed: url, status: res.status } };
       }
       const xml = await readBoundedText(res, 1000000);
-      if (xml === null) {
-        errors.push({ feed: url, status: "feed_too_large" });
-        continue;
-      }
-      all.push(...parseFeed(xml, url));
+      if (xml === null) return { error: { feed: url, status: "feed_too_large" } };
+      return { entries: parseFeed(xml, url) };
     } catch {
-      errors.push({ feed: url, status: "fetch_failed" });
+      return { error: { feed: url, status: "fetch_failed" } };
     }
+  }));
+  const entries = [];
+  const errors = [];
+  for (const result of results) {
+    if (result.error) errors.push(result.error);
+    else entries.push(...result.entries);
   }
-  return { entries: all.slice(0, 20), errors };
+  return { entries: entries.slice(0, 20), errors };
 }
 
 async function runResearch(env, scheduledTime) {
