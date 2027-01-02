@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { validateWorkerConfig } from "../scripts/preflight.mjs";
 
@@ -59,6 +60,11 @@ test("preflight rejects impossible calendar dates", () => {
   const result = validateWorkerConfig(validConfig.replace("2026-12-31", "2026-99-99"));
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(x => x.includes("real calendar date")));
+});
+
+test("production Worker config matches the GitHub Pages origin", async () => {
+  const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
+  assert.match(config, /^APP_ORIGIN = "https:\/\/besikrob-maker\.github\.io"$/m);
 });
 
 test("preflight CLI passes the configured local Worker values and warns about unverifiable secrets", () => {
