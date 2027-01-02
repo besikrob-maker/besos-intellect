@@ -3468,7 +3468,16 @@ ${critiquesDump || 'არ არის'}
           if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
           let url = '';
           try { const u = new URL(typeof e.url === 'string' ? e.url : ''); if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password) url = u.href; } catch {}
-          return { title: cleanBackupText(e.title, 500, 'წყარო'), url, note: cleanBackupText(e.note, 2000) };
+          const claimVerification = ['not_individually_verified', 'needs_recheck_after_correction'].includes(e.claimVerification)
+            ? e.claimVerification : undefined;
+          return {
+            title: cleanBackupText(e.title, 500, 'წყარო'),
+            url,
+            note: cleanBackupText(e.note, 2000),
+            checkedAt: cleanBackupText(e.checkedAt, 80),
+            method: cleanBackupText(e.method, 120),
+            ...(claimVerification ? { claimVerification } : {})
+          };
         }).filter(Boolean) : [];
         const revisions = Array.isArray(x.revisions) ? x.revisions.slice(-100).map(r => {
           if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
