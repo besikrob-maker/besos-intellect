@@ -3370,21 +3370,47 @@ ${critiquesDump || 'არ არის'}
         if (!correction || !correction.trim()) return;
         const now = new Date().toISOString();
         const updated = current.map(x => {
-          if (String(x.id) !== String(id)) return x;
+          const isCorrected = String(x.id) === String(id);
+          const relations = Array.isArray(x.relations) ? x.relations : [];
+          const affectedRelations = relations.filter(r =>
+            (isCorrected || String(r.targetId) === String(id)) && r.status !== 'rejected'
+          );
+          let next = x;
+          if (affectedRelations.length) {
+            const relationHistory = affectedRelations.map(r =>
+              `${r.type} → ${r.targetId} [წინა სტატუსი: ${r.status}]: ${r.reason}`
+            ).join(' | ');
+            const relationNote = `ჩანაწერი „${target.question || target.id}“ შესწორდა; კავშირები ხელახლა შესამოწმებელია. წინა კავშირები: ${relationHistory}`;
+            next = {
+              ...x,
+              relations: relations.map(r =>
+                (isCorrected || String(r.targetId) === String(id)) && r.status !== 'rejected'
+                  ? { ...r, status: 'needs_review' } : r
+              ),
+              learning: kbRecordLearning(x, 'კავშირები ხელახლა შესამოწმებელია', relationNote),
+              updatedAt: now
+            };
+          }
+          if (!isCorrected) return next;
           const correctedContent = `${x.content || ''}\n\n[მომხმარებლის მიერ დამატებული შესწორება — ${now}]\n${correction.trim()}`.slice(0,20000);
+          const hasRelationsToReview = (next.relations || []).some(r => r.status === 'needs_review');
           return {
-            ...x,
+            ...next,
             revisions: kbSnapshot(x, 'შეცდომის შესწორება', correction),
-            learning: kbRecordLearning(x, 'მომხმარებლის შესწორება', correction),
+            learning: kbRecordLearning(next, 'მომხმარებლის შესწორება', correction),
             content: correctedContent,
             tokens: kbTokens(`${x.question || ''} ${correctedContent}`),
-            // A user correction changes the claim. Existing sources may refer to the old
-            // wording, so they must not keep the corrected record partially verified.
+            // A correction invalidates old source verification and any accepted
+            // relationship that depended on the previous claim wording.
             evidence: (x.evidence || []).map(e => ({ ...e, claimVerification: 'needs_recheck_after_correction' })),
-            trust: 'შეუმოწმებელი', reviewStatus: 'შესწორებულია — წყაროები ხელახლა შესამოწმებელია', updatedAt: now
+            trust: 'შეუმოწმებელი',
+            reviewStatus: hasRelationsToReview
+              ? 'შესწორებულია — წყაროები და კავშირები ხელახლა შესამოწმებელია'
+              : 'შესწორებულია — წყაროები ხელახლა შესამოწმებელია',
+            updatedAt: now
           };
         });
-        if (saveKnowledge(updated)) { renderKnowledgeList(); alert('შესწორება ჩაიწერა ცოდნის ისტორიაში და მომავალ შესაბამის კითხვებზე გათვალისწინებული იქნება.'); }
+        if (saveKnowledge(updated)) { renderKnowledgeList(); alert('შესწორება ჩაიწერა. მასთან დაკავშირებული წყაროები და აქტიური კავშირები ხელახლა შესამოწმებლად მოინიშნა.'); }
       }
       function kbMarkUseful(id) {
         const now = new Date().toISOString();
