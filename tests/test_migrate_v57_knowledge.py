@@ -68,6 +68,17 @@ class MigrationTests(unittest.TestCase):
             for secret in ("Alice", "alice", "TopSecret", "QuerySecret", "private"):
                 self.assertNotIn(secret, source["id"])
 
+    def test_private_and_local_evidence_urls_are_not_migrated(self):
+        result = m.migrate([{"id": "private-targets", "question": "Q", "content": "A",
+                             "evidence": [
+                                 {"url": "http://127.0.0.1/internal"},
+                                 {"url": "http://localhost/private"},
+                                 {"url": "https://service.local/source"}
+                             ]}])
+        self.assertEqual(len(result["records"]), 1)
+        self.assertTrue(any("ignored invalid evidence URL" in warning
+                            for warning in result["migrationReport"]["warnings"]))
+
     def test_invalid_url_not_promoted(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "evidence": [{"url": "javascript:alert(1)"}]}]
         result = m.migrate(legacy)
