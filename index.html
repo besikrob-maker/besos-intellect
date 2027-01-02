@@ -3617,7 +3617,7 @@ ${critiquesDump || 'არ არის'}
         if (data.history !== undefined && (!Array.isArray(data.history) || data.history.length > 10000 || data.history.some(x => !x || typeof x !== 'object' || Array.isArray(x) || typeof x.question !== 'string'))) {
           throw new Error('სესიის ისტორია დაზიანებულია ან არასწორი ფორმატისაა.');
         }
-        if (data.knowledge !== undefined && (!Array.isArray(data.knowledge) || data.knowledge.length > 10000 || data.knowledge.some(x => !x || typeof x !== 'object' || Array.isArray(x)))) {
+        if (data.knowledge !== undefined && (!Array.isArray(data.knowledge) || data.knowledge.length > 10000 || data.knowledge.some(x => !x || typeof x !== 'object' || Array.isArray(x) || (x.relations !== undefined && !Array.isArray(x.relations))))) {
           throw new Error('ცოდნის ბაზა დაზიანებულია ან არასწორი ფორმატისაა.');
         }
         if (data.personalProfile !== undefined && typeof data.personalProfile !== 'string') {
@@ -3627,9 +3627,33 @@ ${critiquesDump || 'არ არის'}
             (!data.currentSession || typeof data.currentSession !== 'object' || Array.isArray(data.currentSession) || typeof data.currentSession.question !== 'string')) {
           throw new Error('მიმდინარე სესიის მონაცემები დაზიანებულია.');
         }
+        const rawKnowledge = Array.isArray(data.knowledge) ? data.knowledge.slice(0, 500) : [];
+        const cleanedKnowledge = rawKnowledge.map(cleanBackupKnowledge);
+        const hasTypedRelations = rawKnowledge.some(item => Array.isArray(item.relations) && item.relations.length > 0);
+        if (hasTypedRelations) {
+          for (let i = 0; i < rawKnowledge.length; i++) {
+            const rawRelations = Array.isArray(rawKnowledge[i].relations) ? rawKnowledge[i].relations : [];
+            const safeRelations = Array.isArray(cleanedKnowledge[i].relations) ? cleanedKnowledge[i].relations : [];
+            if (rawRelations.length !== safeRelations.length) {
+              throw new Error('ცოდნის ბაზაში კავშირის ჩანაწერი დაზიანებულია ან არასწორი ფორმატისაა.');
+            }
+          }
+          const ids = cleanedKnowledge.map(item => item.id);
+          if (new Set(ids).size !== ids.length) {
+            throw new Error('ტიპიზებული კავშირების მქონე ცოდნის ბაზაში დუბლირებული ID დაუშვებელია.');
+          }
+          const idSet = new Set(ids);
+          for (const item of cleanedKnowledge) {
+            for (const relation of item.relations || []) {
+              if (!idSet.has(relation.targetId)) {
+                throw new Error('ცოდნის კავშირი მიუთითებს არარსებულ ჩანაწერს.');
+              }
+            }
+          }
+        }
         return {
           history: Array.isArray(data.history) ? ensureUniqueBackupIds(data.history.slice(0, 50).map(cleanBackupSession).filter(Boolean), 'restored-session') : [],
-          knowledge: Array.isArray(data.knowledge) ? ensureUniqueBackupIds(data.knowledge.slice(0, 500).map(cleanBackupKnowledge), 'restored-knowledge') : [],
+          knowledge: ensureUniqueBackupIds(cleanedKnowledge, 'restored-knowledge'),
           profile: typeof data.personalProfile === 'string' ? data.personalProfile.slice(0, 12000) : '',
           currentSession: data.currentSession?.question ? cleanBackupSession(data.currentSession) : null
         };
