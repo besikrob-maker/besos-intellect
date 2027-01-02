@@ -17,7 +17,7 @@ RELATION_STATUSES = {"proposed", "accepted", "rejected", "needs_review"}
 REQUIRED = {"id", "schemaVersion", "type", "title", "content", "topics",
             "createdAt", "updatedAt", "status", "provenance"}
 OPTIONAL = {"url", "entities", "lastReviewedAt", "confidence", "evidenceIds",
-            "relationIds", "history"}
+            "relationIds", "relations", "history"}
 ALLOWED = REQUIRED | OPTIONAL
 
 
