@@ -48,6 +48,10 @@ def safe_url(value):
         parsed = urlparse(value.strip())
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return None
+        # Reject embedded credentials: normalized source records may be exported
+        # or shown to AI, so never promote credential-bearing URLs.
+        if parsed.username or parsed.password:
+            return None
         if parsed.port not in (None, 80, 443):
             return None
         host = parsed.hostname.rstrip(".").lower()
