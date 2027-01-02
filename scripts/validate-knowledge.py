@@ -46,7 +46,7 @@ def string_list(value, where, max_length):
 
 
 def safe_http_url(value):
-    """Accept HTTP(S) references with optional credentials, excluding local/private targets."""
+    """Accept public HTTP(S) references without embedded credentials or local targets."""
     if not isinstance(value, str):
         return False
     try:
