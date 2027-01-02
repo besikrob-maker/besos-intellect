@@ -161,7 +161,7 @@ test("feed-check endpoint reports unavailable feeds without exposing feed URLs",
     const body = await res.json();
     assert.equal(body.feeds[0].ok, false);
     assert.equal(body.feeds[0].status, 503);
-    assert.doesNotMatch(JSON.stringify(body), /https:\\/\\/news\\.google\\.com/);
+    assert.doesNotMatch(JSON.stringify(body), /https:\/\/news\.google\.com/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
