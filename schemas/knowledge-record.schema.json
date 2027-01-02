@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://besikrob-maker.github.io/besos-intellect/schemas/knowledge-record.schema.json",
-  "title": "Beso's Intelligence knowledge record",
+  "title": "Bero AI knowledge record",
   "type": "object",
   "additionalProperties": false,
   "required": [
