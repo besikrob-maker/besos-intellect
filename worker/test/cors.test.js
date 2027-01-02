@@ -75,6 +75,19 @@ test("health endpoint keeps CORS for the configured app origin", async () => {
   assert.equal(res.headers.get("access-control-allow-origin"), appOrigin);
 });
 
+
+test("allowed app origin receives CORS when latest KV reads fail", async () => {
+  const kv = { get: async () => { throw new Error("private storage detail"); } };
+  const res = await worker.fetch(request("/api/latest", "GET", appOrigin, `Bearer ${token}`), {
+    APP_ORIGIN: appOrigin,
+    RESEARCH_KV: kv,
+    RESEARCH_ACCESS_TOKEN: token
+  });
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get("access-control-allow-origin"), appOrigin);
+  assert.deepEqual(await res.json(), { error: "storage_unavailable" });
+});
+
 test("browser CORS preflight accepts requested method and authorization header", async () => {
   const preflight = new Request(base + "/api/latest", {
     method: "OPTIONS",
