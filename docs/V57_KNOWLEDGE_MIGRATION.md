@@ -28,7 +28,7 @@ Evidence URL handling is deliberately conservative:
 - Malformed URLs, non-standard ports, localhost names, and private/reserved IP targets are skipped as normalized sources and reported; the untouched evidence remains in `legacyBackup`.
 - Host and scheme are compared case-insensitively, while case-sensitive URL paths, queries, and embedded user-info are preserved for deduplication. Fragments do not create duplicate source records.
 - Generated source IDs use only the host as their base and a collision suffix; URL paths, query parameters, usernames, and passwords are never copied into IDs.
-- If credentials are embedded in a URL, run `scripts/split-private-urls.py` before creating a public/shareable export. That utility keeps credentials in a separate ignored local file and strips them from exported URL fields. The migration itself never deletes or rewrites the original legacy backup.
+- If credentials are embedded in a URL, run `scripts/split-private-urls.py` before creating a public/shareable export. The utility recursively sanitizes URL fields in both normalized `records` and nested `legacyBackup` evidence, and keeps credentials in a separate ignored local file with their field locations. The original input file is never changed; the portable output contains no embedded URL user-info. The migration itself never deletes or rewrites the original legacy backup.
 - Whitespace-only question/content values fall back to the other non-empty field; if both are blank, a safe generic title/content is generated so the normalized record remains valid.
 
 ## Mapping and preservation
