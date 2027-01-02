@@ -24,6 +24,13 @@ A source record is created for each distinct valid HTTP(S) evidence URL. Claims 
 
 Legacy revision and learning events are transferred into normalized history. If normalized field limits are exceeded, the report warns and the untouched original remains in `legacyBackup`. Invalid or timezone-free dates are replaced in the normalized representation and reported; the original timestamp remains in the legacy copy.
 
+Evidence URL handling is deliberately conservative:
+- Malformed URLs, non-standard ports, localhost names, and private/reserved IP targets are skipped as normalized sources and reported; the untouched evidence remains in `legacyBackup`.
+- Host and scheme are compared case-insensitively, while case-sensitive URL paths, queries, and embedded user-info are preserved for deduplication. Fragments do not create duplicate source records.
+- Generated source IDs use only the host as their base and a collision suffix; URL paths, query parameters, usernames, and passwords are never copied into IDs.
+- If credentials are embedded in a URL, run `scripts/split-private-urls.py` before creating a public/shareable export. That utility keeps credentials in a separate ignored local file and strips them from exported URL fields. The migration itself never deletes or rewrites the original legacy backup.
+- Whitespace-only question/content values fall back to the other non-empty field; if both are blank, a safe generic title/content is generated so the normalized record remains valid.
+
 ## Mapping and preservation
 
 | V5.7 field | Normalized field | Rule |
