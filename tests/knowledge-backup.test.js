@@ -243,20 +243,23 @@ test('AI context includes only user-accepted typed relations', () => {
   const item = {
     id: 'claim-a',
     relations: [
-      { targetId: 'claim-b', type: 'supports', status: 'accepted', reason: 'User accepted.' },
-      { targetId: 'claim-c', type: 'contradicts', status: 'proposed', reason: 'Not yet reviewed.' },
-      { targetId: 'claim-d', type: 'related_to', status: 'rejected', reason: 'User rejected.' }
+      { targetId: 'claim-b', type: 'supports', status: 'accepted', provenance: 'user', reason: 'User accepted.' },
+      { targetId: 'claim-c', type: 'contradicts', status: 'accepted', provenance: 'assistant', reason: 'Assistant marked it accepted.' },
+      { targetId: 'claim-d', type: 'related_to', status: 'proposed', provenance: 'user', reason: 'Not yet reviewed.' },
+      { targetId: 'claim-e', type: 'related_to', status: 'rejected', provenance: 'user', reason: 'User rejected.' }
     ]
   };
   const all = [
     item,
     { id: 'claim-b', question: 'Supporting claim', content: 'Supporting content' },
-    { id: 'claim-c', question: 'Proposed claim', content: 'Proposed content' },
-    { id: 'claim-d', question: 'Rejected claim', content: 'Rejected content' }
+    { id: 'claim-c', question: 'Assistant accepted claim', content: 'Assistant accepted content' },
+    { id: 'claim-d', question: 'Proposed claim', content: 'Proposed content' },
+    { id: 'claim-e', question: 'Rejected claim', content: 'Rejected content' }
   ];
   const result = contextSandbox.buildRelationContext(item, all);
   assert.ok(result.includes('ამყარებს → Supporting claim'));
   assert.ok(result.includes('Supporting content'));
+  assert.equal(result.includes('Assistant accepted claim'), false);
   assert.equal(result.includes('Proposed claim'), false);
   assert.equal(result.includes('Rejected claim'), false);
 });
