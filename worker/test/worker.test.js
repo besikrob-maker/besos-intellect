@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { readTopics, readFeeds, parseFeed, readBoundedText, runResearch, safeModel } from "../src/index.js";
+import worker, { readTopics, readFeeds, parseFeed, readBoundedText, runResearch, fetchFeedEntries, safeModel } from "../src/index.js";
 
 class MemoryKV {
   data = new Map();
