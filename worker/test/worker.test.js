@@ -165,6 +165,50 @@ test("feed-check endpoint reports unavailable feeds without exposing feed URLs",
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("feed-check continues across independent feeds when one provider returns 503", async () => {
+  const kv = new MemoryKV();
+  const feeds = [
+    "https://news.google.com/rss",
+    "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "https://export.arxiv.org/rss/cs.AI"
+  ];
+  await kv.put("research:feeds", JSON.stringify(feeds));
+  const token = "test-token-012345678901234567890123456789";
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async url => {
+    const target = String(url);
+    requested.push(target);
+    if (target === feeds[0]) return new Response("temporarily unavailable", { status: 503 });
+    return new Response('<rss><channel><item><title>Independent source</title><link>https://example.org/story</link></item></channel></rss>', { status: 200 });
+  };
+  try {
+    const env = {
+      RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token,
+      ALLOWED_FEED_HOSTS: "news.google.com,feeds.bbci.co.uk,export.arxiv.org",
+      RESEARCH_ENABLED: "false"
+    };
+    const before = new Map(kv.data);
+    const res = await worker.fetch(new Request("https://worker.example/api/feed-check", {
+      headers: { Authorization: `Bearer ${token}` }
+    }), env);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.feeds, [
+      { host: "news.google.com", ok: false, status: 503, entries: 0 },
+      { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
+      { host: "export.arxiv.org", ok: true, status: 200, entries: 1 }
+    ]);
+    assert.deepEqual(body.totals, { checked: 3, available: 2, entries: 2 });
+    assert.deepEqual(requested, feeds);
+    assert.deepEqual([...kv.data], [...before]);
+    assert.equal(body.researchEnabled, false);
+    assert.equal(body.readOnly, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("preflight endpoint reports invalid KV without exposing stored values", async () => {
   const kv = new MemoryKV();
   await kv.put("research:topics", JSON.stringify(["AI"]));
