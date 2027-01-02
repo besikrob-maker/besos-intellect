@@ -32,6 +32,41 @@ class SplitPrivateUrlsTests(unittest.TestCase):
             self.assertEqual(private["username"], "alice")
             self.assertEqual(private["password"], "p@ss")
 
+    def test_credentials_are_removed_from_legacy_backup_evidence_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, output, secrets = root / "in.json", root / "out.json", root / "private.json"
+            source.write_text(json.dumps({
+                "records": [{
+                    "id": "src-1", "type": "source",
+                    "url": "https://alice:LiveSecret@example.org/source"
+                }],
+                "legacyBackup": [{
+                    "id": "old-1", "question": "Q",
+                    "evidence": [{
+                        "url": "https://bob:OldSecret@example.net/legacy"
+                    }]
+                }]
+            }), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(source), str(output), "--secrets", str(secrets)],
+                capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            serialized = output.read_text(encoding="utf-8")
+            clean = json.loads(serialized)
+            self.assertEqual(clean["records"][0]["url"], "https://example.org/source")
+            self.assertEqual(clean["legacyBackup"][0]["evidence"][0]["url"],
+                             "https://example.net/legacy")
+            self.assertNotIn("alice", serialized)
+            self.assertNotIn("LiveSecret", serialized)
+            self.assertNotIn("bob", serialized)
+            self.assertNotIn("OldSecret", serialized)
+            private = json.loads(secrets.read_text(encoding="utf-8"))["privateUrls"]
+            self.assertEqual(len(private), 2)
+            self.assertEqual({item["location"] for item in private},
+                             {"payload.records[0].url", "payload.legacyBackup[0].evidence[0].url"})
+
     def test_username_only_and_ipv6_are_preserved_correctly(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
