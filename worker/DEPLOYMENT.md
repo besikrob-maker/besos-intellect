@@ -42,7 +42,7 @@ npx wrangler kv namespace create RESEARCH_KV
 
 - `id` — რეალური KV namespace ID;
 - `APP_ORIGIN` — მიმდინარე production აპისთვის ზუსტად `"https://besikrob-maker.github.io"` (არ დაამატო `/besos-intellect/` ბილიკი). მხოლოდ ადგილობრივი `file://` ტესტისთვის გამოიყენე `"null"` და შემდეგ დააბრუნე production origin;
-- `ALLOWED_FEED_HOSTS` — მხოლოდ იმ RSS/Atom დომენების hostname-ები, რომლებსაც ნამდვილად გამოიყენებ;
+- `ALLOWED_FEED_HOSTS` — RSS/Atom დომენების hostname-ები. საწყისი სარეზერვო წყაროებისთვის ჩასვი `news.google.com,feeds.bbci.co.uk,rss.arxiv.org`; `export.arxiv.org` შეგიძლია დატოვო ძველი კონფიგურაციების თავსებადობისთვის. Worker ავტომატურად ამატებს BBC Technology, BBC Business, BBC Science & Environment და arXiv cs.AI feed-ებს, თუ შესაბამისი hostname-ები დაშვებულია.
 - `GEMINI_MODEL` — AI Studio-ში შემოწმებული მოდელის ID;
 - `RESEARCH_ENABLED = "false"` — აუცილებლად უცვლელი დატოვე.
 
