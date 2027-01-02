@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 
-def split_url(value, record_id):
+def split_url(value, record_id, location=None):
     try:
         parsed = urlsplit(value)
         port = parsed.port
@@ -27,7 +27,27 @@ def split_url(value, record_id):
         "username": unquote(parsed.username or ""),
         "password": unquote(parsed.password or "")
     }
+    if location:
+        secret["location"] = location
     return clean, secret
+
+
+def sanitize_urls(value, location, record_id, secrets):
+    """Recursively sanitize every URL field, including URLs in legacyBackup."""
+    if isinstance(value, dict):
+        current_id = str(value.get("id", record_id))
+        for key, child in list(value.items()):
+            child_location = location + "." + str(key)
+            if key == "url" and isinstance(child, str):
+                clean, secret = split_url(child, current_id, child_location)
+                value[key] = clean
+                if secret is not None:
+                    secrets.append(secret)
+            else:
+                sanitize_urls(child, child_location, current_id, secrets)
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            sanitize_urls(child, f"{location}[{index}]", record_id, secrets)
 
 
 def main():
@@ -53,13 +73,10 @@ def main():
         parser.error("input must be an array or an object with a records array")
     secrets = []
     try:
-        for index, record in enumerate(records):
-            if not isinstance(record, dict) or not isinstance(record.get("url"), str):
-                continue
-            clean, secret = split_url(record["url"], str(record.get("id", index)))
-            record["url"] = clean
-            if secret is not None:
-                secrets.append(secret)
+        if isinstance(payload, dict):
+            sanitize_urls(payload, "payload", "", secrets)
+        else:
+            sanitize_urls(payload, "records", "", secrets)
     except ValueError as exc:
         parser.error("cannot safely process URL: " + str(exc))
 
