@@ -3250,6 +3250,39 @@ ${critiquesDump || 'არ არის'}
           });
         }).map(r => ({ ...r, possibleConflict: true }));
       }
+      function kbReviewSuggestedRelation(sourceId, targetId, type, status) {
+        if (!['related_to', 'contradicts'].includes(type) || !['accepted', 'rejected'].includes(status)) return false;
+        const all = loadKnowledge().map(kbEnrich);
+        const source = all.find(item => String(item.id) === String(sourceId));
+        const target = all.find(item => String(item.id) === String(targetId));
+        if (!source || !target || String(source.id) === String(target.id)) return false;
+        const candidate = kbRelated(source, all).find(item => String(item.item.id) === String(target.id));
+        if (!candidate) return false;
+        const isConflict = kbPossibleConflict(source, all).some(item => String(item.item.id) === String(target.id));
+        const expectedType = isConflict ? 'contradicts' : 'related_to';
+        if (type !== expectedType) return false;
+        const decision = status === 'accepted' ? 'მიიღო' : 'უარყო';
+        const reason = `მომხმარებელმა ${decision} ავტომატურად შემოთავაზებული კავშირი. საერთო საკვანძო სიტყვები: ${candidate.common.join(', ') || 'არ არის'}.`.slice(0, 2000);
+        const relation = {
+          targetId: String(target.id), type, createdAt: new Date().toISOString(),
+          provenance: 'user', status, reason
+        };
+        const updated = all.map(item => {
+          if (String(item.id) !== String(source.id)) return item;
+          const relations = (Array.isArray(item.relations) ? item.relations : [])
+            .filter(existing => !(String(existing.targetId) === String(target.id) && existing.type === type));
+          return {
+            ...item,
+            relations: [...relations, relation].slice(-200),
+            learning: kbRecordLearning(item, 'კავშირის შეფასება', reason),
+            updatedAt: relation.createdAt
+          };
+        });
+        if (!saveKnowledge(updated)) return false;
+        renderKnowledgeList();
+        return true;
+      }
+
       function kbSafeTrust(selectedTrust, evidenceCount) {
         const hasEvidence = Number.isFinite(Number(evidenceCount)) && Number(evidenceCount) > 0;
         if (!hasEvidence && (selectedTrust === 'ნაწილობრივ გადამოწმებული' || selectedTrust === 'გადამოწმებული')) return 'შეუმოწმებელი';
