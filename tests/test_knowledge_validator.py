@@ -83,6 +83,14 @@ class ValidatorTests(unittest.TestCase):
             "valid HTTP(S) url"
         )
 
+    def test_legacy_ipv4_loopback_forms_rejected(self):
+        for host in ("127.1", "2130706433", "0x7f000001", "0177.0.0.1", "%31%32%37.0.0.1"):
+            with self.subTest(host=host):
+                self.assert_clean_failure(
+                    self.run_validator([record(type="source", url=f"http://{host}/internal")]),
+                    "safe public target required"
+                )
+
     def test_timezone_required(self):
         self.assert_clean_failure(self.run_validator([record(createdAt="2026-12-31T00:00:00")]), "must include a timezone")
 

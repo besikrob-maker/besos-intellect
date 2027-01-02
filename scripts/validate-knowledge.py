@@ -3,10 +3,11 @@
 import ipaddress
 import json
 import math
+import socket
 import sys
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 KINDS = {"claim", "source", "hypothesis", "preference", "decision", "correction", "question"}
 STATUSES = {"unverified", "partially_verified", "verified", "disputed", "rejected", "expired"}
@@ -64,7 +65,13 @@ def safe_http_url(value):
         try:
             address = ipaddress.ip_address(host)
         except ValueError:
-            address = None
+            # Browsers accept legacy IPv4 forms such as 127.1, integer,
+            # octal and hexadecimal hosts. Decode percent escapes before
+            # asking inet_aton to recognize those forms as well.
+            try:
+                address = ipaddress.ip_address(socket.inet_aton(unquote(host)))
+            except (OSError, ValueError):
+                address = None
         if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved or address.is_unspecified):
             return False
         return True
