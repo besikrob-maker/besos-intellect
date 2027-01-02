@@ -1,0 +1,47 @@
+name: Worker live smoke check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker-live-smoke.yml"
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check public health and keep research disabled
+        env:
+          WORKER_URL: https://besos-intelligence.besik-r.workers.dev
+        run: |
+          set -euo pipefail
+          body="$(curl --fail --silent --show-error --max-time 15 "$WORKER_URL/health")"
+          node -e '
+            const data = JSON.parse(process.argv[1]);
+            if (data.status !== "ok" || data.researchEnabled !== false || data.mode !== "disabled") {
+              throw new Error("Worker health response is invalid or research is unexpectedly enabled");
+            }
+            process.stdout.write(JSON.stringify({
+              status: data.status,
+              mode: data.mode,
+              researchEnabled: data.researchEnabled,
+              configured: data.configured
+            }) + "\n");
+          ' "$body"
+
+      - name: Verify protected endpoints reject requests without a token
+        env:
+          WORKER_URL: https://besos-intelligence.besik-r.workers.dev
+        run: |
+          set -euo pipefail
+          for path in /api/preflight /api/feed-check /api/latest; do
+            status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 15 "$WORKER_URL$path")"
+            if [ "$status" != "401" ]; then
+              echo "Expected 401 from $path, received $status"
+              exit 1
+            fi
+          done
+          echo "All protected endpoints reject missing tokens."
