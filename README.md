@@ -28,7 +28,7 @@ Android-ზე მორგებული, ქართულენოვან
 
 - `main` შეიცავს Worker-ს, წაკითხვის API-ს და bearer-token დაცვას; Cloudflare Git integration-ის პირველი production build-ის შედეგი ჯერ მოსალოდნელია.
 - RSS/Atom პასუხების წაკითხვა შემოსაზღვრულია 1 MB ნაკადის ლიმიტით; წყაროს ტექსტი განიხილება როგორც არასანდო მონაცემი და არა ინსტრუქცია.
-- 2027-01-02 Worker-ს დაემატა ავტომატური RSS სარეზერვო წყაროები (BBC Technology და arXiv AI), თუ მათი host-ები allowlist-შია; feed-ები პარალელურად მოწმდება, ამიტომ ერთი `503` დანარჩენებს არ აჩერებს. Worker-ის 43 ტესტი წარმატებით დასრულდა. ცვლილება production Worker-ზე ამოქმედდება მხოლოდ Cloudflare-ში ახალი deploy-ის შემდეგ; კვლევა გამორთულია.
+- 2027-01-02 Worker-ს დაემატა ავტომატური RSS სარეზერვო წყაროები (BBC Technology, BBC Business, BBC Science და arXiv AI), თუ მათი host-ები allowlist-შია; feed-ები პარალელურად მოწმდება, ამიტომ ერთი `503` დანარჩენებს არ აჩერებს. Worker-ის 43 ტესტი წარმატებით დასრულდა. ცვლილება production Worker-ზე ამოქმედდება მხოლოდ Cloudflare-ში ახალი deploy-ის შემდეგ; კვლევა გამორთულია.
 - Gemini-ის კვლევითი პასუხის ნაკადიც შემოსაზღვრულია 256 KB-ით; ზედმეტად დიდი ან დაზიანებული JSON პასუხი უარყოფილია და წინა წარმატებული კვლევა უცვლელი რჩება. ამ ქცევას Worker-ის ავტომატური ტესტები ამოწმებს.
 - KV namespace ID ჩაწერილია `worker/wrangler.toml`-ში. `GEMINI_API_KEY` და `RESEARCH_ACCESS_TOKEN` უნდა დაემატოს Cloudflare Worker Secrets-ში; საიდუმლო მნიშვნელობები GitHub-ში არ ინახება. Deploy-ის შემდეგ აუცილებელია `/health` და `/api/latest` შემოწმება.
 - PR #20-ით CORS preflight პასუხებს დაემატა `Cache-Control: no-store` და გაფართოებული `Vary` (`Origin`, `Access-Control-Request-Method`, `Access-Control-Request-Headers`); Worker CI ტესტები წარმატებით გაიარა.
