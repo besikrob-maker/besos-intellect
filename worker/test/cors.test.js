@@ -74,3 +74,20 @@ test("health endpoint keeps CORS for the configured app origin", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("access-control-allow-origin"), appOrigin);
 });
+
+test("browser CORS preflight accepts requested method and authorization header", async () => {
+  const preflight = new Request(base + "/api/latest", {
+    method: "OPTIONS",
+    headers: {
+      Origin: appOrigin,
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "authorization"
+    }
+  });
+  const res = await worker.fetch(preflight, { APP_ORIGIN: appOrigin });
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("access-control-allow-origin"), appOrigin);
+  assert.match(res.headers.get("access-control-allow-methods") || "", /GET/);
+  assert.match(res.headers.get("access-control-allow-headers") || "", /authorization/i);
+  assert.match(res.headers.get("vary") || "", /Origin/i);
+});
