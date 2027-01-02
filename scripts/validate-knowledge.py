@@ -53,6 +53,9 @@ def safe_http_url(value):
         parsed = urlparse(value)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return False
+        # Credentials embedded in URLs must never enter portable knowledge exports.
+        if parsed.username is not None or parsed.password is not None:
+            return False
         if parsed.port not in (None, 80, 443):
             return False
         host = parsed.hostname.rstrip(".").lower()
