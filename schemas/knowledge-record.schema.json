@@ -221,7 +221,8 @@
             "maximum": 1
           }
         }
-      }
+      },
+      "maxItems": 200
     }
   },
   "allOf": [
