@@ -252,7 +252,7 @@ test('correcting a claim marks inbound and outbound accepted relations for revie
       targetId: 'claim-b', type: 'supports', createdAt: '2027-01-02T10:00:00Z',
       provenance: 'user', status: 'accepted', reason: 'User accepted support.'
     }] },
-    { id: 'claim-b', question: 'B', content: 'B content', relations: [{
+    { id: 'claim-b', question: 'B', content: 'B content', evidence: [{ url: 'https://example.org/b', title: 'B source' }], relations: [{
       targetId: 'claim-c', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
       provenance: 'user', status: 'accepted', reason: 'User accepted relation.'
     }] },
@@ -266,7 +266,7 @@ test('correcting a claim marks inbound and outbound accepted relations for revie
   assert.ok(source.learning[0].note.includes('accepted'));
   assert.ok(corrected.learning.some(x => x.kind === 'მომხმარებლის შესწორება'));
   assert.ok(corrected.learning.some(x => x.kind === 'კავშირები ხელახლა შესამოწმებელია'));
-  assert.equal(corrected.evidence, undefined);
+  assert.equal(corrected.evidence[0].claimVerification, 'needs_recheck_after_correction');
 });
 
 test('deleting a knowledge target removes inbound links and preserves their history', () => {
