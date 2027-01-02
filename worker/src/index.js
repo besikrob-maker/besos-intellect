@@ -6,7 +6,7 @@ const DEFAULT_FEEDS = [
   "https://feeds.bbci.co.uk/news/technology/rss.xml",
   "https://feeds.bbci.co.uk/news/business/rss.xml",
   "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-  "https://export.arxiv.org/rss/cs.AI"
+  "https://rss.arxiv.org/rss/cs.AI"
 ];
 
 function response(body, status = 200) {
