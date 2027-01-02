@@ -284,6 +284,23 @@ test('deleting a knowledge target removes inbound links and preserves their hist
   assert.ok(deleteState.items[0].learning[0].note.includes('contradicts'));
 });
 
+test('a relation marked for review can be rejected even if it no longer matches heuristics', () => {
+  relationState.items = [
+    { id: 'claim-a', question: 'Updated claim', content: 'A', relations: [{
+      targetId: 'claim-b', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user', status: 'needs_review', reason: 'Previously accepted.'
+    }] },
+    { id: 'claim-b', question: 'Old related claim', content: 'B' }
+  ];
+  relationSandbox.kbRelated = () => [];
+  assert.equal(relationSandbox.reviewRelation('claim-a', 'claim-b', 'related_to', 'rejected'), true);
+  assert.equal(relationState.items[0].relations[0].status, 'rejected');
+  relationSandbox.kbRelated = (item, all) => {
+    const target = all.find(x => String(x.id) !== String(item.id));
+    return target ? [{ item: target, common: ['ai', 'business'], score: 0.5 }] : [];
+  };
+});
+
 test('AI context includes only user-accepted typed relations', () => {
   const item = {
     id: 'claim-a',
