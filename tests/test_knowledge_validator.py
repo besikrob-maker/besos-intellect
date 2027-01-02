@@ -106,6 +106,15 @@ class ValidatorTests(unittest.TestCase):
         result = self.run_validator([record("c1", relations=[relation]), record("c2")])
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_typed_relation_count_limit_rejected(self):
+        relation = {"targetId": "c2", "type": "related_to", "createdAt": NOW,
+                    "provenance": "user", "status": "proposed", "reason": "Related."}
+        result = self.run_validator([
+            record("c1", relations=[relation.copy() for _ in range(201)]),
+            record("c2")
+        ])
+        self.assert_clean_failure(result, "relations exceeds 200 items")
+
     def test_typed_relation_missing_target_rejected(self):
         relation = {"targetId": "missing", "type": "contradicts", "createdAt": NOW,
                     "provenance": "assistant", "status": "proposed",
