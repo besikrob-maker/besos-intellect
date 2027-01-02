@@ -22,6 +22,19 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(claim["evidenceIds"], [source["id"]])
         self.assertEqual(claim["status"], "unverified")
 
+
+    def test_source_deduplication_preserves_case_sensitive_paths(self):
+        legacy = [{"id": 1, "question": "Q1", "content": "A1", "evidence": [
+            {"title": "Upper", "url": "https://EXAMPLE.org/Source"},
+            {"title": "Lower", "url": "https://example.org/source"},
+            {"title": "Anchor", "url": "https://example.org/Source#section"}
+        ]}]
+        result = m.migrate(legacy)
+        sources = [x for x in result["records"] if x["type"] == "source"]
+        claim = next(x for x in result["records"] if x["type"] == "claim")
+        self.assertEqual(len(sources), 2)
+        self.assertEqual(len(claim["evidenceIds"]), 2)
+
     def test_invalid_url_not_promoted(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "evidence": [{"url": "javascript:alert(1)"}]}]
         result = m.migrate(legacy)
