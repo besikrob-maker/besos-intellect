@@ -3462,14 +3462,22 @@ ${critiquesDump || 'არ არის'}
           const relationTypeLabels = { supports: 'ამყარებს', contradicts: 'ეწინააღმდეგება', refines: 'აზუსტებს', depends_on: 'დამოკიდებულია', same_as: 'იგივეა', derived_from: 'მიღებულია აქედან', related_to: 'თემატურად უკავშირდება' };
           const relationStatusLabels = { proposed: 'შეთავაზებულია', accepted: 'მიღებულია', rejected: 'უარყოფილია', needs_review: 'ხელახლა შესამოწმებელია' };
           const relationProvenanceLabels = { user: 'მომხმარებელი', source: 'წყარო', assistant: 'AI', import: 'იმპორტი' };
+          const conflictIds = new Set(conflicts.map(r => String(r.item.id)));
           const typedRelationsHtml = (x.relations || []).slice(-5).map(r => {
             const target = all.find(item => String(item.id) === String(r.targetId));
             const statusLabel = r.status === 'accepted' && r.provenance === 'user' ? 'მომხმარებელმა მიიღო' : relationStatusLabels[r.status] || r.status;
             const provenanceLabel = relationProvenanceLabels[r.provenance] || r.provenance;
-            return `<div class="hint" style="margin-top:6px;">🧩 ${escapeHtml(relationTypeLabels[r.type] || r.type)} • ${escapeHtml(statusLabel)} (${escapeHtml(provenanceLabel)}): ${escapeHtml(target?.question || 'სამიზნე ჩანაწერი ვერ მოიძებნა')} — ${escapeHtml(r.reason || '')}</div>`;
+            const candidate = related.find(item => String(item.item.id) === String(r.targetId));
+            const candidateType = conflictIds.has(String(r.targetId)) ? 'contradicts' : 'related_to';
+            const needsAction = ['proposed', 'needs_review'].includes(r.status) && !candidate;
+            const reviewAction = needsAction && target
+              ? `<div class="btn-row" style="margin-top:4px;"><button class="btn sm" data-knowledge-relation-reject="${safeId}" data-knowledge-relation-target="${escapeHtml(r.targetId)}" data-knowledge-relation-type="${escapeHtml(r.type)}">კავშირის უარყოფა</button></div>`
+              : '';
+            return `<div class="hint" style="margin-top:6px;">🧩 ${escapeHtml(relationTypeLabels[r.type] || r.type)} • ${escapeHtml(statusLabel)} (${escapeHtml(provenanceLabel)}): ${escapeHtml(target?.question || 'სამიზნე ჩანაწერი ვერ მოიძებნა')} — ${escapeHtml(r.reason || '')}${reviewAction}</div>`;
           }).join('');
-          const conflictIds = new Set(conflicts.map(r => String(r.item.id)));
-          const existingRelationKeys = new Set((x.relations || []).map(r => `${String(r.targetId)}|${r.type}`));
+          const existingRelationKeys = new Set((x.relations || [])
+            .filter(r => r.provenance === 'user' && ['accepted', 'rejected'].includes(r.status))
+            .map(r => `${String(r.targetId)}|${r.type}`));
           const relationSuggestionsHtml = related.filter(r => {
             const type = conflictIds.has(String(r.item.id)) ? 'contradicts' : 'related_to';
             return !existingRelationKeys.has(`${String(r.item.id)}|${type}`);
