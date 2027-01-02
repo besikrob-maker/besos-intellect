@@ -3312,7 +3312,7 @@ ${critiquesDump || 'არ არის'}
           depends_on: 'დამოკიდებულია', same_as: 'იგივეა', derived_from: 'მიღებულია აქედან',
           related_to: 'თემატურად უკავშირდება'
         };
-        return (item.relations || []).filter(r => r.status === 'accepted').slice(0,3).map(r => {
+        return (item.relations || []).filter(r => r.status === 'accepted' && r.provenance === 'user').slice(0,3).map(r => {
           const target = all.find(entry => String(entry.id) === String(r.targetId));
           return target
             ? `${labels[r.type] || r.type} → ${target.question} (მიზეზი: ${r.reason})\nდაკავშირებული ჩანაწერი: ${(target.content || '').slice(0,700)}`
