@@ -444,8 +444,14 @@ export default {
       }
     }
 
-    const record = await env.RESEARCH_KV.get("research:latest");
-    const lastStatus = await env.RESEARCH_KV.get("research:last-status");
+    let record;
+    let lastStatus;
+    try {
+      record = await env.RESEARCH_KV.get("research:latest");
+      lastStatus = await env.RESEARCH_KV.get("research:last-status");
+    } catch {
+      return response({ error: "storage_unavailable" }, 503, requestHeaders);
+    }
     const parseStored = (raw, fallback) => {
       if (!raw) return fallback;
       try {
