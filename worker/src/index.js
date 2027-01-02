@@ -177,13 +177,22 @@ async function fetchFeedEntries(feedUrls) {
       return { error: { feed: url, status: "fetch_failed" } };
     }
   }));
-  const entries = [];
+  const perFeedEntries = [];
   const errors = [];
   for (const result of results) {
     if (result.error) errors.push(result.error);
-    else entries.push(...result.entries);
+    else perFeedEntries.push(result.entries);
   }
-  return { entries: entries.slice(0, 20), errors };
+  // Round-robin keeps one high-volume provider from consuming the entire
+  // 20-entry research budget before independent backup sources contribute.
+  const entries = [];
+  for (let index = 0; index < 8 && entries.length < 20; index++) {
+    for (const feedEntries of perFeedEntries) {
+      if (feedEntries[index]) entries.push(feedEntries[index]);
+      if (entries.length >= 20) break;
+    }
+  }
+  return { entries, errors };
 }
 
 async function runResearch(env, scheduledTime) {
@@ -486,4 +495,4 @@ export default {
   }
 };
 
-export { runResearch, readTopics, readFeeds, parseFeed, readBoundedText, safeModel };
+export { runResearch, readTopics, readFeeds, parseFeed, readBoundedText, fetchFeedEntries, safeModel };
