@@ -1,13 +1,13 @@
 # ფონური კვლევის უსაფრთხო განთავსების გეგმა
 
-ეს დოკუმენტი განთავსების თანმიმდევრობას აღწერს. აპის მოქმედი HTTPS მისამართია `https://besikrob-maker.github.io/besos-intellect/`, ამიტომ production Worker-ის `APP_ORIGIN` უნდა იყოს ზუსტად `https://besikrob-maker.github.io` (ბილიკის გარეშე). `worker/wrangler.toml` ახლა ამ origin-ზეა გასწორებული. ადგილობრივი `file://` ფაილის გამოყენება ცალკე რეჟიმია და მოითხოვს `APP_ORIGIN = "null"`-ზე შეცვლასა და Worker-ის ხელახლა განთავსებას. **კვლევა არ ჩართო**, სანამ KV binding, `GEMINI_API_KEY`, `RESEARCH_ACCESS_TOKEN` და Android-იდან კავშირი არ შემოწმდება.
+ეს დოკუმენტი განთავსების თანმიმდევრობას აღწერს. აპის HTTPS მისამართია `https://besikrob-maker.github.io/besos-intellect/`, ამიტომ production Worker-ის `APP_ORIGIN` უნდა იყოს ზუსტად `https://besikrob-maker.github.io` (ბილიკის გარეშე). `file://`-დან გახსნილ ჩამოტვირთულ HTML-ს შეუძლია ლოკალურად იმუშაოს, მაგრამ Worker-ის ქსელური ფუნქციებისთვის გამოიყენე HTTPS GitHub Pages მისამართი; production Worker-ზე `APP_ORIGIN = "null"` არ დააყენო. **კვლევა გამორთული დატოვე**, სანამ Worker-ის ახალი build, KV, Secrets და Android-იდან კავშირი არ შემოწმდება.
 
 ## 0. სავალდებულო წინაპირობები
 
 განთავსებამდე ყველა პუნქტი უნდა შესრულდეს:
 
-- V6.0 სრული აპი უკვე დევს `main/index.html`-ში; Cloudflare build წარმატებულია. ცალკე უნდა დადასტურდეს მომხმარებლისთვის ხელმისაწვდომი HTTPS URL და მისი ზუსტი origin.
-- production რეჟიმისთვის გამოიყენე `APP_ORIGIN = "https://besikrob-maker.github.io"` — GitHub Pages-ის origin ბილიკის გარეშე. თუ აპს ადგილობრივი Android `file://` ფაილიდან ხსნი, დროებით შეცვალე `APP_ORIGIN = "null"`-ზე და ხელახლა განათავსე Worker.
+- GitHub Pages-ის ახალი აპი გამოქვეყნებულია და HTTPS URL ხელმისაწვდომია. Worker-ის `/health`-მა დაადასტურა `configured: true` და `researchEnabled: false`, მაგრამ live `buildVersion` არ ემთხვევა ამ რეპოზიტორიის ახალ build-ს: Worker-ის კოდი ჯერ ხელახლა უნდა განთავსდეს.
+- production რეჟიმისთვის გამოიყენე მხოლოდ `APP_ORIGIN = "https://besikrob-maker.github.io"` — GitHub Pages-ის origin ბილიკის გარეშე. ჩამოტვირთული `file://` ფაილიდან Worker-ის ქსელური ფუნქციები production CORS-ით არ არის მხარდაჭერილი; ამისთვის გახსენი HTTPS GitHub Pages URL.
 - დადასტურდეს, რომ Cloudflare ანგარიშში Worker-ის განთავსება და Workers KV ხელმისაწვდომია.
 - Google AI Studio-ში შემოწმდეს არჩეული Gemini მოდელის ხელმისაწვდომობა და Free Tier პირობები. უფასო კვოტა გარანტირებული არ არის.
 
@@ -41,7 +41,7 @@ npx wrangler kv namespace create RESEARCH_KV
 `worker/wrangler.toml`-ში:
 
 - `id` — რეალური KV namespace ID;
-- `APP_ORIGIN` — მიმდინარე production აპისთვის ზუსტად `"https://besikrob-maker.github.io"` (არ დაამატო `/besos-intellect/` ბილიკი). მხოლოდ ადგილობრივი `file://` ტესტისთვის გამოიყენე `"null"` და შემდეგ დააბრუნე production origin;
+- `APP_ORIGIN` — production აპისთვის ზუსტად `"https://besikrob-maker.github.io"` (არ დაამატო `/besos-intellect/` ბილიკი); production Worker-ზე `"null"` არ გამოიყენო;
 - `ALLOWED_FEED_HOSTS` — RSS/Atom დომენების hostname-ები. საწყისი სარეზერვო წყაროებისთვის ჩასვი `news.google.com,feeds.bbci.co.uk,rss.arxiv.org`; `export.arxiv.org` შეგიძლია დატოვო ძველი კონფიგურაციების თავსებადობისთვის. Worker ავტომატურად ამატებს BBC Technology, BBC Business, BBC Science & Environment და arXiv cs.AI feed-ებს, თუ შესაბამისი hostname-ები დაშვებულია.
 - `GEMINI_MODEL` — AI Studio-ში შემოწმებული მოდელის ID;
 - `RESEARCH_ENABLED = "false"` — აუცილებლად უცვლელი დატოვე.
@@ -73,7 +73,7 @@ npx wrangler deploy
 
 Cloudflare-ის მიერ დაბრუნებული Worker URL გახსენი:
 
-- `https://<worker-url>/health` — მოსალოდნელია `mode: "disabled"`, `researchEnabled: false`, ხოლო სწორად დაყენებული KV და Secret-ის შემთხვევაში `configured: true`.
+- `https://<worker-url>/health` — მოსალოდნელია `mode: "disabled"`, `researchEnabled: false`, `configured: true` და `buildVersion: "2027-01-02-rss-backups-v1"`. ეს buildVersion ადასტურებს, რომ ახალი Worker კოდი რეალურად განთავსდა.
 - `https://<worker-url>/api/latest` — დაცულია და სწორი `Authorization: Bearer <token>` ჰედერის გარეშე უნდა დააბრუნოს `401 unauthorized`. სწორი token-ით უნდა დააბრუნოს შენახული შედეგი და სტატუსი. ცარიელი შედეგი საწყის ეტაპზე ნორმალურია.
 
 თუ `configured: false`, `/health` შეცდომას აჩვენებს, ან CORS აპის origin-ს არ იღებს, კვლევა არ ჩართო.
@@ -105,7 +105,7 @@ npx wrangler kv key put --binding=RESEARCH_KV "research:feeds" '["https://news.g
 
 აპში დამატებულია Worker URL-ისა და პირადი token-ის ველები. `/api/latest` მოთხოვნა იყენებს `Authorization: Bearer ...`; token ინახება ამ ბრაუზერის localStorage-ში და არ არის ჩაშენებული HTML-ში. GitHub Pages-ის რეჟიმში Worker იღებს მხოლოდ `https://besikrob-maker.github.io` origin-ს. ადგილობრივი `file://` რეჟიმისთვის საჭიროა `APP_ORIGIN = "null"` და Worker-ის ხელახალი deploy; `null` origin თავისთავად არ ადგენს მომხმარებლის ვინაობას — რეალური დაცვა `RESEARCH_ACCESS_TOKEN`-ია.
 
-Worker-ის განთავსების შემდეგ Android Chrome-ში შეიყვანე Worker URL და იგივე token აპის პარამეტრებში, შემდეგ გაუშვი კავშირის შემოწმება. შეამოწმე, რომ token-ის გარეშე `/api/latest` აბრუნებს 401-ს, ხოლო სწორი token-ით აპი იღებს პასუხს. `RESEARCH_ENABLED` ამ ეტაპზეც დატოვე false.
+Worker-ის განთავსების შემდეგ Android Chrome-ში გახსენი აპის HTTPS GitHub Pages მისამართი, შეიყვანე Worker URL და იგივე token აპის პარამეტრებში, შემდეგ გაუშვი კავშირის შემოწმება. ჩამოტვირთული `file://` ასლი Worker-ის ქსელური ტესტისთვის არ გამოიყენო. შეამოწმე, რომ token-ის გარეშე `/api/latest` აბრუნებს 401-ს, ხოლო სწორი token-ით აპი იღებს პასუხს. `RESEARCH_ENABLED` ამ ეტაპზეც დატოვე false.
 
 Cron-ის ჩართვა შეიძლება მხოლოდ მას შემდეგ, რაც აპის კავშირი, token-ის დაცვა და რეალური მოწყობილობის ტესტი წარმატებით დასრულდება. ამის შემდეგ შეიძლება `RESEARCH_ENABLED = "true"`-ზე შეცვლა და ხელახალი `npx wrangler deploy`.
 
