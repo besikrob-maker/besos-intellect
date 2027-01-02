@@ -1353,8 +1353,9 @@
           if(id==='btn-test-research-worker'){
             const latest=await json(u.origin+'/api/latest',{headers:{Authorization:'Bearer '+token}});
             const ready=buildCurrent&&safeDisabled&&configured;
-            set('research-worker-status','wait',ready?'დაკავშირებულია — კვლევა გამორთულია':!buildCurrent?'Worker-ის კოდი მოძველებულია — საჭიროა განახლება':'Worker-ის უსაფრთხო კონფიგურაცია შესამოწმებელია');
-            output('Worker პასუხობს.\nBuild: '+buildLabel+'\nმოსალოდნელი build: '+expectedWorkerBuild+'\nკონფიგურაცია: '+(configured?'სრული':'არასრული')+'\nრეჟიმი: '+(h.mode||'unknown')+'\nბოლო სტატუსი: '+(latest?.status?.status||'უცნობია')+'\n'+(ready?'კვლევა გამორთული დარჩა.':'საჭიროა Worker-ის განახლება ან კონფიგურაციის შემოწმება. კვლევა არ ჩართულა.'));
+            const statusMessage=!buildCurrent?'Worker-ის კოდი მოძველებულია — საჭიროა განახლება':!configured?'Worker-ის კონფიგურაცია არასრულია':!safeDisabled?'გაფრთხილება — კვლევის რეჟიმი მოულოდნელია':'დაკავშირებულია — კვლევა გამორთულია';
+            set('research-worker-status','wait',statusMessage);
+            output('Worker პასუხობს.\nBuild: '+buildLabel+'\nმოსალოდნელი build: '+expectedWorkerBuild+'\nკონფიგურაცია: '+(configured?'სრული':'არასრული')+'\nრეჟიმი: '+(h.mode||'unknown')+'\nკვლევა ჩართულია: '+(h.researchEnabled?'კი':'არა')+'\nბოლო სტატუსი: '+(latest?.status?.status||'უცნობია')+'\n'+(safeDisabled?'კვლევა გამორთულია.':'გაფრთხილება: კვლევა ჩართულია ან რეჟიმი არასწორია — შეჩერდი და გამორთე.'));
           } else {
             const path=id==='btn-test-research-preflight'?'/api/preflight':'/api/feed-check';
             const data=await json(u.origin+path,{headers:{Authorization:'Bearer '+token}},50000);
