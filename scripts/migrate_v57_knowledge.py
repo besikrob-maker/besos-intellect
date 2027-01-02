@@ -77,7 +77,10 @@ def migrate(payload):
                 if evidence.get("url"):
                     warnings.append(f"legacy record {index}: ignored invalid evidence URL")
                 continue
-            key = url.lower()
+            parsed_url = urlparse(url)
+            # Host/scheme are case-insensitive; path and query are not.
+            # Dropping fragments avoids duplicate source records for page anchors.
+            key = f"{parsed_url.scheme.lower()}://{parsed_url.netloc.lower()}{parsed_url.path}?{parsed_url.query}"
             if key in source_ids:
                 continue
             source_id = unique_id("src-" + slug(key), used)
