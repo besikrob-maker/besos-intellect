@@ -39,4 +39,6 @@ Preferred deployment model:
 
 ## Deployment status
 
-Research Worker is not confirmed deployed/configured. The repository still has a placeholder KV namespace ID, no verified `GEMINI_API_KEY` Worker Secret, and an empty `APP_ORIGIN`. The app's public HTTPS origin is not yet confirmed, and Android Chrome end-to-end testing remains outstanding. The successful app production build does not mean scheduled research is running. This document is an implementation checklist, not a claim of working background research.
+Repository configuration currently contains a 32-character KV namespace ID and `APP_ORIGIN = "null"` in `worker/wrangler.toml`, with `RESEARCH_ENABLED = "false"`. The file contents alone do not prove that the KV namespace exists or is bound in the live Cloudflare environment, and they cannot verify either Worker Secret. Earlier deployment notes mention an initial Worker deployment, but the currently deployed code version and its live configuration have not been verified in this workflow. Treat live deployment/configuration as **unverified**, not as confirmed absent or confirmed working.
+
+The public HTTPS app origin is not needed for the currently documented local `file://` mode; if the app is hosted over HTTPS, configure its exact origin instead of `"null"`. Android Chrome end-to-end testing remains outstanding. A successful app production build or passing CI does not prove that scheduled research is running. This document is an implementation checklist, not a claim of working background research.

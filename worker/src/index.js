@@ -3,8 +3,11 @@ const MAX_TOPICS = 10;
 const MAX_OUTPUT_CHARS = 12000;
 const MAX_MODEL_RESPONSE_BYTES = 256000;
 
-function response(body, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+function response(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders }
+  });
 }
 
 function safeModel(value) {
@@ -320,6 +323,12 @@ export default {
     const origin = request.headers.get("Origin");
     const allowedOrigin = Boolean(env.APP_ORIGIN && origin === env.APP_ORIGIN);
     if (origin && !allowedOrigin) return response({ error: "origin_not_allowed" }, 403);
+    // Attach CORS to every response for an allowed app origin, including
+    // method, route, storage and authentication errors. Otherwise browsers
+    // hide the real JSON error and report only a generic fetch failure.
+    const requestHeaders = allowedOrigin
+      ? { "access-control-allow-origin": env.APP_ORIGIN, "vary": "Origin" }
+      : {};
     const corsHeaders = {
       "access-control-allow-origin": env.APP_ORIGIN || "",
       "access-control-allow-methods": "GET, OPTIONS",
@@ -333,14 +342,14 @@ export default {
         if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
         return new Response(null, { status: 204, headers: corsHeaders });
       }
-      if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
+      if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405, requestHeaders);
       const enabled = env.RESEARCH_ENABLED === "true";
       const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL) && typeof env.RESEARCH_ACCESS_TOKEN === "string" && env.RESEARCH_ACCESS_TOKEN.length >= 32);
       const headers = { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store" };
       if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
       return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
-    if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight" && url.pathname !== "/api/feed-check") return response({ error: "not_found" }, 404);
+    if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight" && url.pathname !== "/api/feed-check") return response({ error: "not_found" }, 404, requestHeaders);
     if (request.method === "OPTIONS") {
       if (!allowedOrigin) return response({ error: "cors_not_configured" }, 403);
       return new Response(null, {
@@ -355,16 +364,16 @@ export default {
         }
       });
     }
-    if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
-    if (!env.RESEARCH_KV) return response({ error: "storage_not_configured" }, 503);
+    if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405, requestHeaders);
+    if (!env.RESEARCH_KV) return response({ error: "storage_not_configured" }, 503, requestHeaders);
     if (typeof env.RESEARCH_ACCESS_TOKEN !== "string" || env.RESEARCH_ACCESS_TOKEN.length < 32) {
-      return response({ error: "access_not_configured" }, 503);
+      return response({ error: "access_not_configured" }, 503, requestHeaders);
     }
     const authorization = request.headers.get("Authorization") || "";
     const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!suppliedToken || suppliedToken.length !== env.RESEARCH_ACCESS_TOKEN.length ||
         !constantTimeEqual(suppliedToken, env.RESEARCH_ACCESS_TOKEN)) {
-      return response({ error: "unauthorized" }, 401);
+      return response({ error: "unauthorized" }, 401, requestHeaders);
     }
 
     if (url.pathname === "/api/preflight") {
@@ -435,8 +444,14 @@ export default {
       }
     }
 
-    const record = await env.RESEARCH_KV.get("research:latest");
-    const lastStatus = await env.RESEARCH_KV.get("research:last-status");
+    let record;
+    let lastStatus;
+    try {
+      record = await env.RESEARCH_KV.get("research:latest");
+      lastStatus = await env.RESEARCH_KV.get("research:last-status");
+    } catch {
+      return response({ error: "storage_unavailable" }, 503, requestHeaders);
+    }
     const parseStored = (raw, fallback) => {
       if (!raw) return fallback;
       try {
