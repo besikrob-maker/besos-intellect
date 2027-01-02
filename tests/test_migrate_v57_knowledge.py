@@ -56,6 +56,18 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(any("ignored invalid evidence URL" in warning
                             for warning in result["migrationReport"]["warnings"]))
 
+    def test_credential_urls_do_not_leak_secrets_into_source_ids(self):
+        legacy = [{"id": "private-source", "question": "Q", "content": "A", "evidence": [
+            {"url": "https://Alice:TopSecret@example.org/private/path?token=QuerySecret"},
+            {"url": "https://alice:TopSecret@example.org/private/path?token=QuerySecret"}
+        ]}]
+        result = m.migrate(legacy)
+        sources = [x for x in result["records"] if x["type"] == "source"]
+        self.assertEqual(len(sources), 2)
+        for source in sources:
+            for secret in ("Alice", "alice", "TopSecret", "QuerySecret", "private"):
+                self.assertNotIn(secret, source["id"])
+
     def test_invalid_url_not_promoted(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "evidence": [{"url": "javascript:alert(1)"}]}]
         result = m.migrate(legacy)
