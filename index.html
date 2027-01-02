@@ -3464,6 +3464,7 @@ ${critiquesDump || 'არ არის'}
 
       function cleanBackupKnowledge(item, index) {
         const x = item && typeof item === 'object' && !Array.isArray(item) ? item : {};
+        const id = cleanBackupText(typeof x.id === 'string' || typeof x.id === 'number' ? String(x.id) : `restored-${index + 1}`, 100);
         const evidence = Array.isArray(x.evidence) ? x.evidence.slice(0, 50).map(e => {
           if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
           let url = '';
@@ -3488,7 +3489,7 @@ ${critiquesDump || 'არ არის'}
           return { at: cleanBackupText(l.at, 80), kind: cleanBackupText(l.kind, 120), note: cleanBackupText(l.note, 3000) };
         }).filter(Boolean) : [];
         return {
-          id: cleanBackupText(typeof x.id === 'string' || typeof x.id === 'number' ? String(x.id) : `restored-${index + 1}`, 100),
+          id,
           sessionId: cleanBackupText(x.sessionId, 100),
           savedAt: cleanBackupText(x.savedAt, 80), updatedAt: cleanBackupText(x.updatedAt, 80),
           question: cleanBackupText(x.question, 5000, 'უსათაურო ჩანაწერი'),
@@ -3501,7 +3502,7 @@ ${critiquesDump || 'არ არის'}
           tokens: (Array.isArray(x.tokens) ? x.tokens : []).filter(t => typeof t === 'string').slice(0, 500).map(t => t.slice(0, 100)),
           evidence, revisions, learning,
           ...(Array.isArray(x.relations) ? {
-            relations: x.relations.slice(0, 200).map(r => cleanBackupRelation(r, x.id)).filter(Boolean)
+            relations: x.relations.slice(0, 200).map(r => cleanBackupRelation(r, id)).filter(Boolean)
           } : {})
         };
       }
