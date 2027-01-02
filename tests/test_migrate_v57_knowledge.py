@@ -56,17 +56,19 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(any("ignored invalid evidence URL" in warning
                             for warning in result["migrationReport"]["warnings"]))
 
-    def test_credential_urls_do_not_leak_secrets_into_source_ids(self):
+    def test_credential_urls_are_rejected_from_normalized_sources(self):
         legacy = [{"id": "private-source", "question": "Q", "content": "A", "evidence": [
-            {"url": "https://Alice:TopSecret@example.org/private/path?token=QuerySecret"},
-            {"url": "https://alice:TopSecret@example.org/private/path?token=QuerySecret"}
+            {"url": "https://Alice:TopSecret@example.org/private/path?token=QuerySecret"}
         ]}]
         result = m.migrate(legacy)
         sources = [x for x in result["records"] if x["type"] == "source"]
-        self.assertEqual(len(sources), 2)
-        for source in sources:
-            for secret in ("Alice", "alice", "TopSecret", "QuerySecret", "private"):
-                self.assertNotIn(secret, source["id"])
+        self.assertEqual(sources, [])
+        claim = next(x for x in result["records"] if x["type"] == "claim")
+        self.assertNotIn("evidenceIds", claim)
+        self.assertTrue(any("ignored invalid evidence URL" in warning
+                            for warning in result["migrationReport"]["warnings"]))
+        # The reversible legacy backup is intentionally byte-for-byte data-preserving.
+        self.assertEqual(result["legacyBackup"], legacy)
 
     def test_private_and_local_evidence_urls_are_not_migrated(self):
         result = m.migrate([{"id": "private-targets", "question": "Q", "content": "A",
