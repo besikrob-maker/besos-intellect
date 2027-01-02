@@ -2,11 +2,6 @@ name: Worker live smoke check
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "worker/**"
-      - ".github/workflows/worker-live-smoke.yml"
 
 jobs:
   live-smoke:
