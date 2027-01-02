@@ -207,6 +207,38 @@ test('relation review requires the suggested contradiction type for conflicts', 
   relationSandbox.kbPossibleConflict = () => [];
 });
 
+const deleteSourceStart = html.indexOf('function kbDeleteKnowledgeRecord(');
+const deleteSourceEnd = html.indexOf('\n      function kbAcceptedRelationContext(', deleteSourceStart);
+assert.notEqual(deleteSourceStart, -1, 'knowledge deletion helper must exist');
+assert.notEqual(deleteSourceEnd, -1, 'knowledge deletion helper must end before relation context builder');
+const deleteState = { items: [] };
+const deleteSandbox = {
+  loadKnowledge: () => deleteState.items,
+  kbEnrich: item => ({ ...item }),
+  kbRecordLearning: (item, kind, note) => [...(item.learning || []), { kind, note }],
+  saveKnowledge: items => { deleteState.items = items; return true; },
+  renderKnowledgeList: () => {}
+};
+vm.runInNewContext(
+  html.slice(deleteSourceStart, deleteSourceEnd) + '\nglobalThis.deleteRecord = kbDeleteKnowledgeRecord;',
+  deleteSandbox
+);
+
+test('deleting a knowledge target removes inbound links and preserves their history', () => {
+  deleteState.items = [
+    { id: 'claim-a', question: 'Source claim', content: 'A', relations: [{
+      targetId: 'claim-b', type: 'contradicts', createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user', status: 'accepted', reason: 'User reviewed contradiction.'
+    }] },
+    { id: 'claim-b', question: 'Deleted claim', content: 'B' }
+  ];
+  assert.equal(deleteSandbox.deleteRecord('claim-b'), true);
+  assert.equal(deleteState.items.length, 1);
+  assert.equal(deleteState.items[0].relations.length, 0);
+  assert.ok(deleteState.items[0].learning[0].note.includes('Deleted claim'));
+  assert.ok(deleteState.items[0].learning[0].note.includes('contradicts'));
+});
+
 test('AI context includes only user-accepted typed relations', () => {
   const item = {
     id: 'claim-a',
