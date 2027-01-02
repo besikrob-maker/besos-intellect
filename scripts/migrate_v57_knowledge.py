@@ -128,7 +128,18 @@ def migrate(payload):
             url = safe_url(evidence.get("url"))
             if not url:
                 if evidence.get("url"):
-                    warnings.append(f"legacy record {index}: ignored invalid evidence URL")
+                    raw_value = evidence.get("url")
+                    try:
+                        parsed_raw = urlparse(raw_value.strip()) if isinstance(raw_value, str) else None
+                    except ValueError:
+                        parsed_raw = None
+                    if parsed_raw and (parsed_raw.username or parsed_raw.password):
+                        warnings.append(
+                            f"legacy record {index}: credential-bearing evidence URL excluded from normalized source; "
+                            "the exact original remains in legacyBackup and should be removed before sharing the migration file"
+                        )
+                    else:
+                        warnings.append(f"legacy record {index}: ignored invalid evidence URL")
                 continue
             key = source_key(url)
             if key in source_ids:
