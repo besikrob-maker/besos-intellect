@@ -1309,11 +1309,10 @@
       document.addEventListener('click', event => {
         const btn=event.target.closest('#btn-test-gemini,#btn-test-meta,#btn-test-research-worker,#btn-test-research-preflight,#btn-test-research-feeds');
         if(!btn) return;
-        event.preventDefault(); event.stopImmediatePropagation();
-        // The main app registers richer direct handlers later in startup.
-        // Let those handle the click when present; keep this listener as a
-        // fallback only if the main app did not finish wiring its controls.
+        // The main app's direct button handler must receive the event when
+        // startup completed. Only intercept the click when using this fallback.
         if(btn.dataset.beroMainHandler==='1') return;
+        event.preventDefault(); event.stopImmediatePropagation();
         const id=btn.id;
         if(id==='btn-test-gemini') run(id,async()=>{
           const key=$('key-gemini')?.value.trim(); if(!key){set('cfg-status-gemini','off','ჩაწერეთ გასაღები');return;}
