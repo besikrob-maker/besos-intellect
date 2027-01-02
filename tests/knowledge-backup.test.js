@@ -320,7 +320,7 @@ vm.runInNewContext(
 );
 
 test('Bero AI project name is recognized by the knowledge category classifier', () => {
-  assert.equal(categorySandbox.classifyCategory('Bero AI პროექტის განვითარება'), 'პროექტი');
+  assert.equal(categorySandbox.classifyCategory('Bero AI'), 'პროექტი');
 });
 
 test('legacy backup records without relations remain unchanged in shape', () => {
