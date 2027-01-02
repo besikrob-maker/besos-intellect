@@ -3191,6 +3191,7 @@ ${critiquesDump || 'არ არის'}
       }
       function kbCategory(text) {
         const t = String(text || '').toLocaleLowerCase();
+        if (t.includes('bero ai')) return 'პროექტი';
         const rules = [
           ['ტექნოლოგია',/ai|ხელოვნური ინტელექტ|პროგრამ|კოდ|ტექნოლოგ|კომპიუტ|ინტერნეტ|მოდელ/],
           ['მეცნიერება',/მეცნიერ|კვლევ|ფიზიკ|ქიმი|ბიოლოგ|მედიცინ|ექსპერიმენტ/],
