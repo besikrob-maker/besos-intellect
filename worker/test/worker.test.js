@@ -407,6 +407,20 @@ test("feed URLs require HTTPS and an allowlisted hostname", async () => {
   assert.deepEqual(await readFeeds(kv, "news.google.com"), ["https://news.google.com/rss"]);
 });
 
+test("readFeeds appends allowlisted free backup feeds when the configured list is incomplete", async () => {
+  const kv = new MemoryKV();
+  const allowed = "news.google.com,feeds.bbci.co.uk,export.arxiv.org";
+  const backups = [
+    "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "https://export.arxiv.org/rss/cs.AI"
+  ];
+  assert.deepEqual(await readFeeds(kv, allowed), backups);
+  await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
+  assert.deepEqual(await readFeeds(kv, allowed), [
+    "https://news.google.com/rss", ...backups
+  ]);
+});
+
 test("disabled worker makes no model request", async () => {
   const result = await runResearch({ RESEARCH_ENABLED: "false" }, Date.UTC(2026, 11, 31));
   assert.deepEqual(result, { status: "disabled" });
