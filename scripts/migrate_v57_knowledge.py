@@ -49,6 +49,16 @@ def safe_url(value):
     return None
 
 
+def first_nonempty(*values, fallback):
+    for value in values:
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            return text
+    return fallback
+
+
 def source_key(value):
     parsed = urlparse(value)
     # Host/scheme are case-insensitive; path and query are not.
@@ -104,10 +114,14 @@ def migrate(payload):
             continue
         raw_id = str(item.get("id", f"legacy-{index}"))
         record_id = unique_id("v57-" + slug(raw_id), used)
-        title = str(item.get("question") or item.get("content") or f"V5.7 record {index + 1}").strip()[:300]
-        content = str(item.get("content") or item.get("question") or "Imported legacy record.").strip()
-        if not content:
-            content = "Imported legacy record; original data retained in legacyBackup."
+        title = first_nonempty(
+            item.get("question"), item.get("content"),
+            fallback=f"V5.7 record {index + 1}"
+        )[:300]
+        content = first_nonempty(
+            item.get("content"), item.get("question"),
+            fallback="Imported legacy record; original data retained in legacyBackup."
+        )
         if len(content) > 20000:
             warnings.append(f"{raw_id}: normalized content limited to 20000 characters; complete original retained in legacyBackup")
         content = content[:20000]
