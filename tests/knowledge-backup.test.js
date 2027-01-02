@@ -50,7 +50,7 @@ test('backup cleaner preserves source review metadata', () => {
     content: 'A',
     evidence: [{
       title: 'Source',
-      url: 'https://example.org/source',
+      url: 'https://alice:TopSecret@example.org/source',
       note: 'Original source note',
       checkedAt: '2027-01-02T10:00:00Z',
       method: 'Google Search grounding',
@@ -58,6 +58,7 @@ test('backup cleaner preserves source review metadata', () => {
     }]
   };
   const cleaned = sandbox.cleanBackupKnowledge(input, 0);
+  assert.equal(cleaned.evidence[0].url, '', 'credential-bearing URLs must not enter portable backups');
   assert.equal(cleaned.evidence[0].checkedAt, input.evidence[0].checkedAt);
   assert.equal(cleaned.evidence[0].method, input.evidence[0].method);
   assert.equal(cleaned.evidence[0].claimVerification, input.evidence[0].claimVerification);
