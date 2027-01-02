@@ -13,6 +13,23 @@
 
 თუ რომელიმე პირობა აკლია, შეჩერდი. არ ჩასვა გამოგონილი KV ID ან origin მხოლოდ იმისთვის, რომ preflight გაიაროს.
 
+## 0.1 Worker-ის განთავსება GitHub Actions-ით
+
+რეპოზიტორიაში დამატებულია workflow **Deploy Cloudflare Worker**. ის იყენებს worker/wrangler.toml-ს, განათავსებს Worker-ს და შემდეგ ამოწმებს ახალ buildVersion-ს, researchEnabled: false-ს და დაცული endpoint-ების 401 პასუხს.
+
+ერთჯერადი მომზადება:
+
+1. Cloudflare Dashboard-ში შექმენი API Token შაბლონით **Edit Cloudflare Workers** და შეზღუდე მხოლოდ იმ ანგარიშით/Worker-ით, სადაც besos-intelligence მდებარეობს. Cloudflare-ის დოკუმენტაციაც CI deploy-ისთვის API Token-სა და Account ID-ს მოითხოვს.
+2. GitHub რეპოზიტორიაში გახსენი **Settings → Secrets and variables → Actions → New repository secret**.
+3. დაამატე ორი secret:
+   - **CLOUDFLARE_API_TOKEN** — ახლად შექმნილი deploy token;
+   - **CLOUDFLARE_ACCOUNT_ID** — Cloudflare Account ID.
+4. შემდეგ გახსენი **Actions → Deploy Cloudflare Worker → Run workflow**. მომავალში worker/ საქაღალდეში ცვლილებები ავტომატურად გაუშვებს deploy-ს, თუ ეს secrets არსებობს.
+
+ეს ორი GitHub secret მხოლოდ განთავსებისთვისაა. GEMINI_API_KEY და RESEARCH_ACCESS_TOKEN დატოვე Cloudflare Worker Secrets-ში; ისინი GitHub-ში არ გადაიტანო და ჩატში არავის გაუზიარო. თუ GitHub secrets ჯერ არ დაგიმატებია, workflow deploy-ს გამოტოვებს და ამის შესახებ შეტყობინებას დატოვებს.
+
+ალტერნატივა: Cloudflare Workers Builds-ში GitHub ინტეგრაციის გამოყენებისას მიუთითე repository-ის root directory **worker**, production branch **main** და deploy command **npx wrangler deploy**. Root directory არ დატოვო repository-ის ზედა საქაღალდეზე, რადგან wrangler.toml worker/ საქაღალდეშია.
+
 ## 1. ლოკალური შემოწმება
 
 ტერმინალში გახსენი repository-ის `worker` საქაღალდე:
