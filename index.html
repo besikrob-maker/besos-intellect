@@ -3441,6 +3441,27 @@ ${critiquesDump || 'არ არის'}
         return timestamp === null ? 'თარიღი უცნობია' : new Date(timestamp).toLocaleString('ka-GE');
       }
 
+      function cleanBackupRelation(value, ownerId) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+        const types = ['supports', 'contradicts', 'refines', 'depends_on', 'same_as', 'derived_from', 'related_to'];
+        const provenances = ['user', 'source', 'assistant', 'import'];
+        const statuses = ['proposed', 'accepted', 'rejected', 'needs_review'];
+        const targetId = cleanBackupText(value.targetId, 128);
+        const type = types.includes(value.type) ? value.type : '';
+        const createdAt = cleanBackupText(value.createdAt, 80);
+        const provenance = provenances.includes(value.provenance) ? value.provenance : '';
+        const status = statuses.includes(value.status) ? value.status : '';
+        const reason = cleanBackupText(value.reason, 2000);
+        if (!targetId || targetId === String(ownerId) || !type ||
+            !Number.isFinite(Date.parse(createdAt)) || !/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(createdAt) ||
+            !provenance || !status || !reason.trim()) return null;
+        const cleaned = { targetId, type, createdAt, provenance, status, reason };
+        if (Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1) {
+          cleaned.confidence = value.confidence;
+        }
+        return cleaned;
+      }
+
       function cleanBackupKnowledge(item, index) {
         const x = item && typeof item === 'object' && !Array.isArray(item) ? item : {};
         const evidence = Array.isArray(x.evidence) ? x.evidence.slice(0, 50).map(e => {
@@ -3469,7 +3490,10 @@ ${critiquesDump || 'არ არის'}
           source: cleanBackupText(x.source, 500),
           factCheckStatus: cleanBackupText(x.factCheckStatus, 120, 'არ ჩატარებულა'),
           tokens: (Array.isArray(x.tokens) ? x.tokens : []).filter(t => typeof t === 'string').slice(0, 500).map(t => t.slice(0, 100)),
-          evidence, revisions, learning
+          evidence, revisions, learning,
+          ...(Array.isArray(x.relations) ? {
+            relations: x.relations.slice(0, 200).map(r => cleanBackupRelation(r, x.id)).filter(Boolean)
+          } : {})
         };
       }
 
