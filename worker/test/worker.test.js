@@ -170,9 +170,11 @@ test("feed-check continues across independent feeds when one provider returns 50
   const feeds = [
     "https://news.google.com/rss",
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "https://feeds.bbci.co.uk/news/business/rss.xml",
+    "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
     "https://export.arxiv.org/rss/cs.AI"
   ];
-  // Only Google News is configured; the Worker must append the two free backups.
+  // Only Google News is configured; the Worker must append four free backups.
   await kv.put("research:feeds", JSON.stringify([feeds[0]]));
   const token = "test-token-012345678901234567890123456789";
   const originalFetch = globalThis.fetch;
@@ -198,9 +200,11 @@ test("feed-check continues across independent feeds when one provider returns 50
     assert.deepEqual(body.feeds, [
       { host: "news.google.com", ok: false, status: 503, entries: 0 },
       { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
+      { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
+      { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
       { host: "export.arxiv.org", ok: true, status: 200, entries: 1 }
     ]);
-    assert.deepEqual(body.totals, { checked: 3, available: 2, entries: 2 });
+    assert.deepEqual(body.totals, { checked: 5, available: 4, entries: 4 });
     assert.deepEqual(requested, feeds);
     assert.deepEqual([...kv.data], [...before]);
     assert.equal(body.researchEnabled, false);
@@ -413,6 +417,8 @@ test("readFeeds appends allowlisted free backup feeds when the configured list i
   const allowed = "news.google.com,feeds.bbci.co.uk,export.arxiv.org";
   const backups = [
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "https://feeds.bbci.co.uk/news/business/rss.xml",
+    "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
     "https://export.arxiv.org/rss/cs.AI"
   ];
   assert.deepEqual(await readFeeds(kv, allowed), backups);
