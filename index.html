@@ -3283,6 +3283,20 @@ ${critiquesDump || 'არ არის'}
         return true;
       }
 
+      function kbAcceptedRelationContext(item, all) {
+        const labels = {
+          supports: 'ამყარებს', contradicts: 'ეწინააღმდეგება', refines: 'აზუსტებს',
+          depends_on: 'დამოკიდებულია', same_as: 'იგივეა', derived_from: 'მიღებულია აქედან',
+          related_to: 'თემატურად უკავშირდება'
+        };
+        return (item.relations || []).filter(r => r.status === 'accepted').slice(0,3).map(r => {
+          const target = all.find(entry => String(entry.id) === String(r.targetId));
+          return target
+            ? `${labels[r.type] || r.type} → ${target.question} (მიზეზი: ${r.reason})\nდაკავშირებული ჩანაწერი: ${(target.content || '').slice(0,700)}`
+            : null;
+        }).filter(Boolean).join('\n') || 'არ არის';
+      }
+
       function kbSafeTrust(selectedTrust, evidenceCount) {
         const hasEvidence = Number.isFinite(Number(evidenceCount)) && Number(evidenceCount) > 0;
         if (!hasEvidence && (selectedTrust === 'ნაწილობრივ გადამოწმებული' || selectedTrust === 'გადამოწმებული')) return 'შეუმოწმებელი';
@@ -3452,10 +3466,7 @@ ${critiquesDump || 'არ არის'}
         const personalProfile = loadPersonalProfile();
         const allKnowledge = loadKnowledge().map(kbEnrich);
         const knowledgeText = relevant.map((x,i) => {
-          const acceptedRelations = (x.item.relations || []).filter(r => r.status === 'accepted').slice(0,3).map(r => {
-            const target = allKnowledge.find(item => String(item.id) === String(r.targetId));
-            return target ? `${r.type} → ${target.question} (მიზეზი: ${r.reason})\nდაკავშირებული ჩანაწერი: ${(target.content || '').slice(0,700)}` : null;
-          }).filter(Boolean).join('\n') || 'არ არის';
+          const acceptedRelations = kbAcceptedRelationContext(x.item, allKnowledge);
           return `ცოდნის ჩანაწერი ${i+1}: ${x.item.question}\nთემა: ${x.item.category || 'ზოგადი'}; სანდოობა: ${x.item.trust || 'შეუმოწმებელი'}; დამთხვევა: ${x.matched}; საკვანძო სიტყვების მსგავსება: ${x.related}\n${(x.item.content || '').slice(0,4200)}\nწყაროები: ${(x.item.evidence || []).map(e => `${e.title} — ${e.url}`).join(' | ') || 'არ არის მიბმული'}\nმომხმარებლის მიერ მიღებული კავშირები (ურთიერთკავშირია და არა ფაქტის მტკიცებულება): ${acceptedRelations}\nშესწორებების/სწავლის ჩანაწერები: ${(x.item.learning || []).slice(-8).map(l => `${l.kind}: ${l.note}`).join(' | ') || 'არ არის'}`;
         }).join('\n\n');
         const profileInstructions = personalProfile ? `\n\nმომხმარებლის მიერ გადამოწმებული პიროვნული პროფილი (გამოიყენე როგორც კონტექსტი და არა როგორც უცვლელი იარლიყი):\n${personalProfile.slice(0,7000)}\n\nსაუბრის პროტოკოლი სავალდებულოა: ჯერ ყურადღებით გაიგე მომხმარებლის პოზიცია; საჭიროებისას მოკლედ გადაამოწმე სწორად გაიგე თუ არა; შემდეგ წარმოადგინე ყველაზე ძლიერი საწინააღმდეგო არგუმენტები; ბოლოს ჩამოაყალიბე საკუთარი, დამოუკიდებელი და მტკიცებულებებზე დაფუძნებული დასკვნა. ნუ შექმნი ხელოვნურ უთანხმოებას და ნუ დაეთანხმები მხოლოდ მოსაწონად.` : `\n\nსაუბრის პროტოკოლი: ჯერ მოუსმინე და გაიგე მომხმარებლის პოზიცია; შემდეგ აჩვენე მნიშვნელოვანი საწინააღმდეგო არგუმენტები; ბოლოს წარმოადგინე დამოუკიდებელი დასკვნა.`;
