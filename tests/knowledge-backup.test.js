@@ -12,6 +12,16 @@ const helpers = html.slice(start, end);
 const sandbox = { URL, Date };
 vm.runInNewContext(helpers + '\nglobalThis.cleanBackupKnowledge = cleanBackupKnowledge;', sandbox);
 
+const validatorStart = html.indexOf('function ensureUniqueBackupIds(');
+const validatorEnd = html.indexOf('\n      async function importBackup(', validatorStart);
+assert.notEqual(validatorStart, -1, 'backup validator must exist in index.html');
+assert.notEqual(validatorEnd, -1, 'backup validator must end before importBackup');
+sandbox.cleanBackupSession = value => value;
+vm.runInNewContext(
+  html.slice(validatorStart, validatorEnd) + '\nglobalThis.validateBackupPayload = validateBackupPayload;',
+  sandbox
+);
+
 test('backup cleaner preserves valid typed relations without altering legacy fields', () => {
   const input = {
     id: 'claim-a',
@@ -70,6 +80,51 @@ test('backup cleaner rejects malformed and self-referencing typed relations', ()
   };
   const cleaned = sandbox.cleanBackupKnowledge(input, 0);
   assert.equal(cleaned.relations.length, 0);
+});
+
+test('backup import accepts relations only when every target exists', () => {
+  const relation = {
+    targetId: 'claim-b', type: 'supports', createdAt: '2027-01-02T10:00:00Z',
+    provenance: 'user', status: 'proposed', reason: 'Supporting context.'
+  };
+  const payload = {
+    format: 'besos-ai-backup', version: 3,
+    knowledge: [
+      { id: 'claim-a', question: 'A', content: 'A content', relations: [relation] },
+      { id: 'claim-b', question: 'B', content: 'B content' }
+    ]
+  };
+  const prepared = sandbox.validateBackupPayload(payload);
+  assert.equal(prepared.knowledge[0].relations[0].targetId, 'claim-b');
+});
+
+test('backup import rejects dangling typed relation targets', () => {
+  const payload = {
+    format: 'besos-ai-backup', version: 3,
+    knowledge: [{
+      id: 'claim-a', question: 'A', content: 'A content',
+      relations: [{
+        targetId: 'missing', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+        provenance: 'user', status: 'proposed', reason: 'Missing target.'
+      }]
+    }]
+  };
+  assert.throws(() => sandbox.validateBackupPayload(payload), /არარსებულ ჩანაწერს/);
+});
+
+test('backup import rejects duplicate IDs when typed relations exist', () => {
+  const payload = {
+    format: 'besos-ai-backup', version: 3,
+    knowledge: [
+      { id: 'duplicate', question: 'A', content: 'A content', relations: [{
+        targetId: 'other', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+        provenance: 'user', status: 'proposed', reason: 'Ambiguous target.'
+      }] },
+      { id: 'duplicate', question: 'B', content: 'B content' },
+      { id: 'other', question: 'C', content: 'C content' }
+    ]
+  };
+  assert.throws(() => sandbox.validateBackupPayload(payload), /დუბლირებული ID/);
 });
 
 test('legacy backup records without relations remain unchanged in shape', () => {
