@@ -21,7 +21,7 @@ jobs:
           body="$(curl --fail --silent --show-error --max-time 15 "$WORKER_URL/health")"
           node -e '
             const data = JSON.parse(process.argv[1]);
-            if (data.status !== "ok" || data.researchEnabled !== false || data.mode !== "disabled") {
+            if (data.status !== "ok" || data.researchEnabled !== false || data.mode !== "disabled" || data.buildVersion !== "2027-01-02-rss-backups-v1") {
               throw new Error("Worker health response is invalid or research is unexpectedly enabled");
             }
             process.stdout.write(JSON.stringify({
