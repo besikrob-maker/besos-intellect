@@ -45,13 +45,15 @@ def safe_url(value):
         return None
     try:
         parsed = urlparse(value.strip())
-        if parsed.scheme in {"http", "https"} and parsed.netloc:
-            return value.strip()
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return None
+        if parsed.port not in (None, 80, 443):
+            return None
+        return value.strip()
     except ValueError:
-        # Malformed authorities (for example, an unmatched IPv6 bracket)
-        # are untrusted legacy input and should be reported, not abort migration.
+        # Malformed authorities and ports are untrusted legacy input and
+        # should be reported, not abort migration.
         return None
-    return None
 
 
 def first_nonempty(*values, fallback):
@@ -66,9 +68,21 @@ def first_nonempty(*values, fallback):
 
 def source_key(value):
     parsed = urlparse(value)
-    # Host/scheme are case-insensitive; path and query are not.
+    # Host/scheme are case-insensitive; user-info, path and query are not.
     # Drop fragments so page anchors share one source record.
-    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{parsed.path}?{parsed.query}"
+    user_info = parsed.netloc.rsplit("@", 1)[0] + "@" if "@" in parsed.netloc else ""
+    host = parsed.hostname.lower()
+    if ":" in host and not host.startswith("["):
+        host = "[" + host + "]"
+    if parsed.port is not None:
+        host += ":" + str(parsed.port)
+    return f"{parsed.scheme.lower()}://{user_info}{host}{parsed.path}?{parsed.query}"
+
+
+def source_id_base(value):
+    # IDs must not contain URL paths, query strings or embedded credentials.
+    # A host-only base plus a collision suffix keeps IDs useful but non-secret.
+    return "src-" + slug(urlparse(value).hostname or "source")
 
 
 def migrate(payload):
@@ -102,7 +116,7 @@ def migrate(payload):
             key = source_key(url)
             if key in source_ids:
                 continue
-            source_id = unique_id("src-" + slug(key), used)
+            source_id = unique_id(source_id_base(url), used)
             source_ids[key] = source_id
             at = parse_time(evidence.get("checkedAt"), now, warnings, f"legacy record {index} evidence checkedAt")
             records.append({
