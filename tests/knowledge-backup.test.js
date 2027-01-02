@@ -43,6 +43,14 @@ test('backup cleaner preserves valid typed relations without altering legacy fie
   assert.deepEqual(JSON.parse(JSON.stringify(cleaned.relations)), input.relations);
 });
 
+test('backup cleaner rejects empty-userinfo evidence URLs', () => {
+  const cleaned = sandbox.cleanBackupKnowledge({
+    id: 'claim-empty-userinfo', question: 'Q', content: 'A',
+    evidence: [{ title: 'Source', url: 'https://@example.org/private' }]
+  }, 0);
+  assert.equal(cleaned.evidence[0].url, '', 'empty userinfo must not be normalized into a public URL');
+});
+
 test('backup cleaner preserves source review metadata', () => {
   const input = {
     id: 'claim-review',
@@ -139,6 +147,21 @@ test('backup cleaner rejects self-links against generated fallback IDs', () => {
   }, 0);
   assert.equal(cleaned.id, 'restored-1');
   assert.equal(cleaned.relations.length, 0);
+});
+
+test('session evidence collector rejects empty-userinfo URLs before URL normalization', () => {
+  const start = html.indexOf('function kbEvidenceFromSession(');
+  const end = html.indexOf('\n      function kbSnapshot(', start);
+  assert.notEqual(start, -1, 'session evidence collector must exist');
+  assert.notEqual(end, -1, 'session evidence collector must end before kbSnapshot');
+  const local = {};
+  vm.runInNewContext(html.slice(start, end) + '\nglobalThis.collect = kbEvidenceFromSession;', local);
+  const result = local.collect({ factCheck: { status: 'done', sources: [
+    { title: 'Private', url: 'https://@example.org/private' },
+    { title: 'Public', url: 'https://example.org/public' }
+  ] } });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].url, 'https://example.org/public');
 });
 
 const relationSourceStart = html.indexOf('function kbReviewSuggestedRelation(');

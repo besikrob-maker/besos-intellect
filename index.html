@@ -3342,7 +3342,7 @@ ${critiquesDump || 'არ არის'}
           const raw = String(source.url || '').trim();
           let parsed;
           try { parsed = new URL(raw); } catch (_) { continue; }
-          if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password) continue;
+          if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname || backupUrlHasCredentials(raw) || parsed.username || parsed.password) continue;
           parsed.hash = '';
           const url = parsed.toString();
           if (seen.has(url)) continue;
@@ -3555,6 +3555,13 @@ ${critiquesDump || 'არ არის'}
         return typeof value === 'string' ? value.slice(0, max) : fallback;
       }
 
+      // URL parsers normalize empty userinfo (for example https://@host) away.
+      // Inspect the raw authority first so credential-bearing URLs are rejected consistently.
+      function backupUrlHasCredentials(value) {
+        const raw = typeof value === 'string' ? value.trim() : '';
+        return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(raw);
+      }
+
       function cleanBackupList(value, maxItems = 100, maxText = 4000) {
         if (!Array.isArray(value)) return [];
         return value.slice(0, maxItems).map(x => cleanBackupText(x, maxText)).filter(Boolean);
@@ -3598,7 +3605,7 @@ ${critiquesDump || 'არ არის'}
         const evidence = Array.isArray(x.evidence) ? x.evidence.slice(0, 50).map(e => {
           if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
           let url = '';
-          try { const u = new URL(typeof e.url === 'string' ? e.url : ''); if (['http:', 'https:'].includes(u.protocol) && !u.username && !u.password) url = u.href; } catch {}
+          try { const rawUrl = typeof e.url === 'string' ? e.url : ''; const u = new URL(rawUrl); if (!backupUrlHasCredentials(rawUrl) && ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password) url = u.href; } catch {}
           const claimVerification = ['not_individually_verified', 'needs_recheck_after_correction'].includes(e.claimVerification)
             ? e.claimVerification : undefined;
           return {
