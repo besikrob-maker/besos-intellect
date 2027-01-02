@@ -33,6 +33,26 @@ test('backup cleaner preserves valid typed relations without altering legacy fie
   assert.deepEqual(JSON.parse(JSON.stringify(cleaned.relations)), input.relations);
 });
 
+test('backup cleaner preserves source review metadata', () => {
+  const input = {
+    id: 'claim-review',
+    question: 'Q',
+    content: 'A',
+    evidence: [{
+      title: 'Source',
+      url: 'https://example.org/source',
+      note: 'Original source note',
+      checkedAt: '2027-01-02T10:00:00Z',
+      method: 'Google Search grounding',
+      claimVerification: 'needs_recheck_after_correction'
+    }]
+  };
+  const cleaned = sandbox.cleanBackupKnowledge(input, 0);
+  assert.equal(cleaned.evidence[0].checkedAt, input.evidence[0].checkedAt);
+  assert.equal(cleaned.evidence[0].method, input.evidence[0].method);
+  assert.equal(cleaned.evidence[0].claimVerification, input.evidence[0].claimVerification);
+});
+
 test('backup cleaner rejects malformed and self-referencing typed relations', () => {
   const input = {
     id: 'claim-a',
