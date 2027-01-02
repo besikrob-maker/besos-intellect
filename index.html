@@ -3430,10 +3430,13 @@ ${critiquesDump || 'არ არის'}
           const conflicts = kbPossibleConflict(x, all);
           const meta = `${x.category || 'ზოგადი'} • ${x.trust || 'შეუმოწმებელი'} • ${x.reviewStatus || 'გადასამოწმებელი'}`;
           const relationTypeLabels = { supports: 'ამყარებს', contradicts: 'ეწინააღმდეგება', refines: 'აზუსტებს', depends_on: 'დამოკიდებულია', same_as: 'იგივეა', derived_from: 'მიღებულია აქედან', related_to: 'თემატურად უკავშირდება' };
-          const relationStatusLabels = { proposed: 'შეთავაზებულია', accepted: 'მომხმარებელმა მიიღო', rejected: 'მომხმარებელმა უარყო', needs_review: 'ხელახლა შესამოწმებელია' };
+          const relationStatusLabels = { proposed: 'შეთავაზებულია', accepted: 'მიღებულია', rejected: 'უარყოფილია', needs_review: 'ხელახლა შესამოწმებელია' };
+          const relationProvenanceLabels = { user: 'მომხმარებელი', source: 'წყარო', assistant: 'AI', import: 'იმპორტი' };
           const typedRelationsHtml = (x.relations || []).slice(-5).map(r => {
             const target = all.find(item => String(item.id) === String(r.targetId));
-            return `<div class="hint" style="margin-top:6px;">🧩 ${escapeHtml(relationTypeLabels[r.type] || r.type)} • ${escapeHtml(relationStatusLabels[r.status] || r.status)}: ${escapeHtml(target?.question || 'სამიზნე ჩანაწერი ვერ მოიძებნა')} — ${escapeHtml(r.reason || '')}</div>`;
+            const statusLabel = r.status === 'accepted' && r.provenance === 'user' ? 'მომხმარებელმა მიიღო' : relationStatusLabels[r.status] || r.status;
+            const provenanceLabel = relationProvenanceLabels[r.provenance] || r.provenance;
+            return `<div class="hint" style="margin-top:6px;">🧩 ${escapeHtml(relationTypeLabels[r.type] || r.type)} • ${escapeHtml(statusLabel)} (${escapeHtml(provenanceLabel)}): ${escapeHtml(target?.question || 'სამიზნე ჩანაწერი ვერ მოიძებნა')} — ${escapeHtml(r.reason || '')}</div>`;
           }).join('');
           const conflictIds = new Set(conflicts.map(r => String(r.item.id)));
           const existingRelationKeys = new Set((x.relations || []).map(r => `${String(r.targetId)}|${r.type}`));
