@@ -171,13 +171,13 @@ test("fetchFeedEntries round-robins results so one busy feed cannot crowd out ba
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
     "https://feeds.bbci.co.uk/news/business/rss.xml",
     "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-    "https://export.arxiv.org/rss/cs.AI"
+    "https://rss.arxiv.org/rss/cs.AI"
   ];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
     const host = new URL(url).hostname;
     const label = host === "news.google.com" ? "Google" :
-      host === "export.arxiv.org" ? "arXiv" : new URL(url).pathname.split("/")[2];
+      host === "rss.arxiv.org" ? "arXiv" : new URL(url).pathname.split("/")[2];
     const items = Array.from({ length: 8 }, (_, index) =>
       `<item><title>${label} ${index}</title><link>https://articles.example/${encodeURIComponent(label)}/${index}</link><description>Summary</description></item>`
     ).join("");
@@ -202,7 +202,7 @@ test("feed-check continues across independent feeds when one provider returns 50
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
     "https://feeds.bbci.co.uk/news/business/rss.xml",
     "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-    "https://export.arxiv.org/rss/cs.AI"
+    "https://rss.arxiv.org/rss/cs.AI"
   ];
   // Only Google News is configured; the Worker must append four free backups.
   await kv.put("research:feeds", JSON.stringify([feeds[0]]));
@@ -218,7 +218,7 @@ test("feed-check continues across independent feeds when one provider returns 50
   try {
     const env = {
       RESEARCH_KV: kv, RESEARCH_ACCESS_TOKEN: token,
-      ALLOWED_FEED_HOSTS: "news.google.com,feeds.bbci.co.uk,export.arxiv.org",
+      ALLOWED_FEED_HOSTS: "news.google.com,feeds.bbci.co.uk,export.arxiv.org,rss.arxiv.org",
       RESEARCH_ENABLED: "false"
     };
     const before = new Map(kv.data);
@@ -232,7 +232,7 @@ test("feed-check continues across independent feeds when one provider returns 50
       { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
       { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
       { host: "feeds.bbci.co.uk", ok: true, status: 200, entries: 1 },
-      { host: "export.arxiv.org", ok: true, status: 200, entries: 1 }
+      { host: "rss.arxiv.org", ok: true, status: 200, entries: 1 }
     ]);
     assert.deepEqual(body.totals, { checked: 5, available: 4, entries: 4 });
     assert.deepEqual(requested, feeds);
@@ -444,12 +444,12 @@ test("feed URLs require HTTPS and an allowlisted hostname", async () => {
 
 test("readFeeds appends allowlisted free backup feeds when the configured list is incomplete", async () => {
   const kv = new MemoryKV();
-  const allowed = "news.google.com,feeds.bbci.co.uk,export.arxiv.org";
+  const allowed = "news.google.com,feeds.bbci.co.uk,export.arxiv.org,rss.arxiv.org";
   const backups = [
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
     "https://feeds.bbci.co.uk/news/business/rss.xml",
     "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-    "https://export.arxiv.org/rss/cs.AI"
+    "https://rss.arxiv.org/rss/cs.AI"
   ];
   assert.deepEqual(await readFeeds(kv, allowed), backups);
   await kv.put("research:feeds", JSON.stringify(["https://news.google.com/rss"]));
