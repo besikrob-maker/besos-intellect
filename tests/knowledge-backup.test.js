@@ -128,6 +128,19 @@ test('backup import rejects duplicate IDs when typed relations exist', () => {
   assert.throws(() => sandbox.validateBackupPayload(payload), /დუბლირებული ID/);
 });
 
+test('backup cleaner rejects self-links against generated fallback IDs', () => {
+  const cleaned = sandbox.cleanBackupKnowledge({
+    question: 'Q',
+    content: 'A',
+    relations: [{
+      targetId: 'restored-1', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user', status: 'proposed', reason: 'Self link through fallback ID.'
+    }]
+  }, 0);
+  assert.equal(cleaned.id, 'restored-1');
+  assert.equal(cleaned.relations.length, 0);
+});
+
 test('legacy backup records without relations remain unchanged in shape', () => {
   const cleaned = sandbox.cleanBackupKnowledge({
     id: 'legacy-1', question: 'Q', content: 'A'
