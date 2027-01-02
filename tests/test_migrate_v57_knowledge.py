@@ -35,6 +35,20 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(len(sources), 2)
         self.assertEqual(len(claim["evidenceIds"]), 2)
 
+    def test_whitespace_question_falls_back_to_content_for_title(self):
+        result = m.migrate([{"id": "blank-question", "question": "   ",
+                             "content": "Actual content"}])
+        claim = next(x for x in result["records"] if x["type"] == "claim")
+        self.assertEqual(claim["title"], "Actual content")
+        self.assertEqual(claim["content"], "Actual content")
+
+    def test_whitespace_content_falls_back_to_question(self):
+        result = m.migrate([{"id": "blank-content", "question": "Actual question",
+                             "content": "   "}])
+        claim = next(x for x in result["records"] if x["type"] == "claim")
+        self.assertEqual(claim["title"], "Actual question")
+        self.assertEqual(claim["content"], "Actual question")
+
     def test_invalid_url_not_promoted(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "evidence": [{"url": "javascript:alert(1)"}]}]
         result = m.migrate(legacy)
