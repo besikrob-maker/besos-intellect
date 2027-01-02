@@ -119,6 +119,8 @@ def validate_record(r, index):
     if "relations" in r:
         if not isinstance(r["relations"], list):
             fail(where + ".relations must be an array")
+        if len(r["relations"]) > 200:
+            fail(where + ".relations exceeds 200 items")
         relation_required = {"targetId", "type", "createdAt", "provenance", "status", "reason"}
         relation_allowed = relation_required | {"confidence"}
         for j, relation in enumerate(r["relations"]):
