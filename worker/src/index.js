@@ -362,7 +362,8 @@ export default {
       const configured = Boolean(env.RESEARCH_KV && env.GEMINI_API_KEY && safeModel(env.GEMINI_MODEL) && typeof env.RESEARCH_ACCESS_TOKEN === "string" && env.RESEARCH_ACCESS_TOKEN.length >= 32);
       const headers = { ...JSON_HEADERS, "vary": "Origin", "cache-control": "no-store" };
       if (allowedOrigin) headers["access-control-allow-origin"] = env.APP_ORIGIN;
-      return new Response(JSON.stringify({ status: "ok", mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
+      const buildVersion = typeof env.BUILD_VERSION === "string" && env.BUILD_VERSION ? env.BUILD_VERSION : "development";
+      return new Response(JSON.stringify({ status: "ok", buildVersion, mode: enabled ? "scheduled_research" : "disabled", researchEnabled: enabled, configured }), { headers });
     }
     if (url.pathname !== "/api/latest" && url.pathname !== "/api/preflight" && url.pathname !== "/api/feed-check") return response({ error: "not_found" }, 404);
     if (request.method === "OPTIONS") {
