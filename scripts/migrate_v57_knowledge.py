@@ -43,9 +43,14 @@ def unique_id(base, used):
 def safe_url(value):
     if not isinstance(value, str):
         return None
-    parsed = urlparse(value.strip())
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
-        return value.strip()
+    try:
+        parsed = urlparse(value.strip())
+        if parsed.scheme in {"http", "https"} and parsed.netloc:
+            return value.strip()
+    except ValueError:
+        # Malformed authorities (for example, an unmatched IPv6 bracket)
+        # are untrusted legacy input and should be reported, not abort migration.
+        return None
     return None
 
 
