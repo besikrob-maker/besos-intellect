@@ -98,6 +98,50 @@ class ValidatorTests(unittest.TestCase):
     def test_non_source_url_rejected(self):
         self.assert_clean_failure(self.run_validator([record(url="javascript:alert(1)")]), "url must be a valid HTTP(S) url")
 
+    def test_valid_typed_relation(self):
+        relation = {"targetId": "c2", "type": "supports", "createdAt": NOW,
+                    "provenance": "source", "status": "proposed",
+                    "reason": "The source provides evidence relevant to the claim.",
+                    "confidence": 0.7}
+        result = self.run_validator([record("c1", relations=[relation]), record("c2")])
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_typed_relation_missing_target_rejected(self):
+        relation = {"targetId": "missing", "type": "contradicts", "createdAt": NOW,
+                    "provenance": "assistant", "status": "proposed",
+                    "reason": "Potential contradiction needs review."}
+        self.assert_clean_failure(
+            self.run_validator([record("c1", relations=[relation])]),
+            "relations references missing id"
+        )
+
+    def test_typed_relation_self_reference_rejected(self):
+        relation = {"targetId": "c1", "type": "related_to", "createdAt": NOW,
+                    "provenance": "user", "status": "accepted",
+                    "reason": "Invalid self link."}
+        self.assert_clean_failure(
+            self.run_validator([record("c1", relations=[relation])]),
+            "cannot reference itself"
+        )
+
+    def test_typed_relation_unknown_type_rejected(self):
+        relation = {"targetId": "c2", "type": "maybe", "createdAt": NOW,
+                    "provenance": "assistant", "status": "proposed",
+                    "reason": "Unknown relation."}
+        self.assert_clean_failure(
+            self.run_validator([record("c1", relations=[relation]), record("c2")]),
+            "unsupported relation type"
+        )
+
+    def test_typed_relation_requires_reason_and_valid_confidence(self):
+        relation = {"targetId": "c2", "type": "refines", "createdAt": NOW,
+                    "provenance": "assistant", "status": "proposed",
+                    "reason": " ", "confidence": 1.2}
+        self.assert_clean_failure(
+            self.run_validator([record("c1", relations=[relation]), record("c2")]),
+            "reason is invalid"
+        )
+
     def test_entity_length_matches_schema_limit(self):
         self.assert_clean_failure(self.run_validator([record(entities=["x" * 201])]), "entities contains an invalid string")
 
