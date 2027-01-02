@@ -82,11 +82,11 @@ Cloudflare-ის მიერ დაბრუნებული Worker URL გ�
 
 მხოლოდ რეალური namespace-ისა და Worker-ის განთავსების შემდეგ შეავსე KV:
 
-საწყის ეტაპზე ნუ დაეყრდნობი მხოლოდ Google News-ს: მას შეიძლება დროებით ჰქონდეს `503`. გამოიყენე ერთმანეთისგან დამოუკიდებელი წყაროები — Google News, BBC Technology და arXiv-ის AI კატეგორია. Worker ერთ გაშვებაში ამოწმებს ყველა მითითებულ feed-ს; ერთი წყაროს ჩავარდნა დანარჩენების დამუშავებას არ აჩერებს. მაქსიმუმ 5 feed არის დაშვებული.
+საწყის ეტაპზე ნუ დაეყრდნობი მხოლოდ Google News-ს: მას შეიძლება დროებით ჰქონდეს `503`. Worker ავტომატურად ამატებს ორ უფასო სარეზერვო წყაროს — BBC Technology-სა და arXiv-ის AI კატეგორიას — თუ მათი hostname-ები `ALLOWED_FEED_HOSTS`-შია და feed-ების საერთო რაოდენობა 5-ს არ აჭარბებს. ამიტომ KV-ში საკმარისია ძირითადი Google News feed ან შენი საკუთარი feed-ები მიუთითო. Worker ერთ გაშვებაში ამოწმებს ყველა feed-ს; ერთი წყაროს ჩავარდნა დანარჩენების დამუშავებას არ აჩერებს.
 
 ```sh
 npx wrangler kv key put --binding=RESEARCH_KV "research:topics" '["AI-ის გავლენა მცირე ბიზნესზე","ენერგეტიკის ტექნოლოგიური ტენდენციები"]' --remote
-npx wrangler kv key put --binding=RESEARCH_KV "research:feeds" '["https://news.google.com/rss/search?q=AI&hl=ka&gl=GE&ceid=GE:ka","https://feeds.bbci.co.uk/news/technology/rss.xml","https://export.arxiv.org/rss/cs.AI"]' --remote
+npx wrangler kv key put --binding=RESEARCH_KV "research:feeds" '["https://news.google.com/rss/search?q=AI&hl=ka&gl=GE&ceid=GE:ka"]' --remote
 ```
 
 ამ ბრძანების შესრულება ცვლის მხოლოდ KV-ში შენახულ feed-ების სიას; ის **არ** რთავს კვლევას და **არ** იძახებს Gemini-ს. თუ წყარო მიუწვდომელია, `/api/feed-check` აჩვენებს მის HTTP სტატუსს (მაგალითად, `503`); სხვა წყაროები ცალკე მოწმდება. Feed-ის hostname აუცილებლად უნდა იყოს `ALLOWED_FEED_HOSTS`-ში. გამოიყენე მხოლოდ სანდო არხები; feed-ის ტექსტი არასანდო მონაცემად ითვლება.
