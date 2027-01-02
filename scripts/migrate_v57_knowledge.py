@@ -49,6 +49,13 @@ def safe_url(value):
     return None
 
 
+def source_key(value):
+    parsed = urlparse(value)
+    # Host/scheme are case-insensitive; path and query are not.
+    # Drop fragments so page anchors share one source record.
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{parsed.path}?{parsed.query}"
+
+
 def migrate(payload):
     if isinstance(payload, dict) and payload.get("format") == "besos-ai-backup":
         if "knowledge" not in payload or not isinstance(payload["knowledge"], list):
@@ -77,10 +84,7 @@ def migrate(payload):
                 if evidence.get("url"):
                     warnings.append(f"legacy record {index}: ignored invalid evidence URL")
                 continue
-            parsed_url = urlparse(url)
-            # Host/scheme are case-insensitive; path and query are not.
-            # Dropping fragments avoids duplicate source records for page anchors.
-            key = f"{parsed_url.scheme.lower()}://{parsed_url.netloc.lower()}{parsed_url.path}?{parsed_url.query}"
+            key = source_key(url)
             if key in source_ids:
                 continue
             source_id = unique_id("src-" + slug(key), used)
@@ -115,7 +119,7 @@ def migrate(payload):
         for evidence in evidence_items:
             if isinstance(evidence, dict):
                 url = safe_url(evidence.get("url"))
-                if url and source_ids[url.lower()] not in evidence_ids:
+                if url and source_ids[source_key(url)] not in evidence_ids:
                     evidence_ids.append(source_ids[url.lower()])
 
         history = []
