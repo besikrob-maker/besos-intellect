@@ -24,18 +24,19 @@ test("all JSON responses include nosniff and no-store headers", async () => {
 test("health endpoint reports runtime mode and configuration without exposing secrets", async () => {
   const disabled = await worker.fetch(new Request("https://worker.example/health"), {});
   assert.deepEqual(await disabled.json(), {
-    status: "ok", mode: "disabled", researchEnabled: false, configured: false
+    status: "ok", buildVersion: "development", mode: "disabled", researchEnabled: false, configured: false
   });
   const enabled = await worker.fetch(new Request("https://worker.example/health"), {
     RESEARCH_ENABLED: "true",
     RESEARCH_KV: new MemoryKV(),
     GEMINI_API_KEY: "never-return-this",
     GEMINI_MODEL: "gemini-3.5-flash-lite",
+    BUILD_VERSION: "test-build",
     RESEARCH_ACCESS_TOKEN: "test-token-012345678901234567890123456789"
   });
   const body = await enabled.json();
   assert.deepEqual(body, {
-    status: "ok", mode: "scheduled_research", researchEnabled: true, configured: true
+    status: "ok", buildVersion: "test-build", mode: "scheduled_research", researchEnabled: true, configured: true
   });
   assert.doesNotMatch(JSON.stringify(body), /never-return-this/);
 });
