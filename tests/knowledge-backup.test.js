@@ -309,6 +309,20 @@ test('AI context includes only user-accepted typed relations', () => {
   assert.equal(result.includes('Rejected claim'), false);
 });
 
+const categoryStart = html.indexOf('function kbCategory(text)');
+const categoryEnd = html.indexOf('\n      function kbEnrich(', categoryStart);
+assert.notEqual(categoryStart, -1, 'knowledge category classifier must exist');
+assert.notEqual(categoryEnd, -1, 'knowledge category classifier must end before kbEnrich');
+const categorySandbox = {};
+vm.runInNewContext(
+  html.slice(categoryStart, categoryEnd) + '\nglobalThis.classifyCategory = kbCategory;',
+  categorySandbox
+);
+
+test('Bero AI project name is recognized by the knowledge category classifier', () => {
+  assert.equal(categorySandbox.classifyCategory('Bero AI პროექტის განვითარება'), 'პროექტი');
+});
+
 test('legacy backup records without relations remain unchanged in shape', () => {
   const cleaned = sandbox.cleanBackupKnowledge({
     id: 'legacy-1', question: 'Q', content: 'A'
