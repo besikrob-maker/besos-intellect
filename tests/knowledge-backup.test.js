@@ -141,6 +141,47 @@ test('backup cleaner rejects self-links against generated fallback IDs', () => {
   assert.equal(cleaned.relations.length, 0);
 });
 
+const relationSourceStart = html.indexOf('function kbReviewSuggestedRelation(');
+const relationSourceEnd = html.indexOf('\n      function kbSafeTrust(', relationSourceStart);
+assert.notEqual(relationSourceStart, -1, 'typed relation review handler must exist in index.html');
+assert.notEqual(relationSourceEnd, -1, 'typed relation review handler must end before kbSafeTrust');
+const relationState = { items: [] };
+const relationSandbox = {
+  Date,
+  loadKnowledge: () => relationState.items,
+  kbEnrich: item => ({ ...item }),
+  kbRelated: (item, all) => {
+    const target = all.find(x => String(x.id) !== String(item.id));
+    return target ? [{ item: target, common: ['ai', 'business'], score: 0.5 }] : [];
+  },
+  kbPossibleConflict: () => [],
+  kbRecordLearning: (item, kind, note) => [...(item.learning || []), { kind, note }],
+  saveKnowledge: items => { relationState.items = items; return true; },
+  renderKnowledgeList: () => {}
+};
+vm.runInNewContext(
+  html.slice(relationSourceStart, relationSourceEnd) + '\nglobalThis.reviewRelation = kbReviewSuggestedRelation;',
+  relationSandbox
+);
+
+test('user can accept and later reject a proposed typed relation without duplicates', () => {
+  relationState.items = [
+    { id: 'claim-a', question: 'AI business', content: 'A', relations: [] },
+    { id: 'claim-b', question: 'AI business trends', content: 'B' }
+  ];
+  assert.equal(relationSandbox.reviewRelation('claim-a', 'claim-b', 'related_to', 'accepted'), true);
+  let source = relationState.items.find(x => x.id === 'claim-a');
+  assert.equal(source.relations.length, 1);
+  assert.equal(source.relations[0].status, 'accepted');
+  assert.equal(source.relations[0].provenance, 'user');
+  assert.ok(source.relations[0].reason.includes('მომხმარებელმა'));
+
+  assert.equal(relationSandbox.reviewRelation('claim-a', 'claim-b', 'related_to', 'rejected'), true);
+  source = relationState.items.find(x => x.id === 'claim-a');
+  assert.equal(source.relations.length, 1);
+  assert.equal(source.relations[0].status, 'rejected');
+});
+
 test('legacy backup records without relations remain unchanged in shape', () => {
   const cleaned = sandbox.cleanBackupKnowledge({
     id: 'legacy-1', question: 'Q', content: 'A'
