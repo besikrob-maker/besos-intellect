@@ -71,6 +71,15 @@ class MigrationTests(unittest.TestCase):
         # The reversible legacy backup is intentionally byte-for-byte data-preserving.
         self.assertEqual(result["legacyBackup"], legacy)
 
+    def test_empty_userinfo_url_is_rejected_from_normalized_sources(self):
+        legacy = [{"id": "empty-userinfo", "question": "Q", "content": "A",
+                   "evidence": [{"url": "https://@example.org/private"}]}]
+        result = m.migrate(legacy)
+        sources = [x for x in result["records"] if x["type"] == "source"]
+        self.assertEqual(sources, [])
+        self.assertTrue(any("credential-bearing evidence URL excluded" in warning
+                            for warning in result["migrationReport"]["warnings"]))
+
     def test_private_and_local_evidence_urls_are_not_migrated(self):
         result = m.migrate([{"id": "private-targets", "question": "Q", "content": "A",
                              "evidence": [
