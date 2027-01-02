@@ -4274,7 +4274,7 @@ ${corpus}`;
             .find(node => node.dataset.knowledgeContent === open.dataset.knowledgeOpen);
           if (el) el.hidden = !el.hidden;
         }
-        if (del && confirm('წავშალო ეს ჩანაწერი ცოდნის ბაზიდან?')) { saveKnowledge(loadKnowledge().filter(x => String(x.id) !== del.dataset.knowledgeDelete)); renderKnowledgeList(); }
+        if (del && confirm('წავშალო ეს ჩანაწერი ცოდნის ბაზიდან?')) { kbDeleteKnowledgeRecord(del.dataset.knowledgeDelete); }
       });
       $('#btn-export-backup').addEventListener('click', exportBackup);
       $('#btn-import-backup').addEventListener('click', () => $('#backup-file').click());
