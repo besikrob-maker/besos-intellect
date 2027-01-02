@@ -192,6 +192,21 @@ vm.runInNewContext(
   contextSandbox
 );
 
+test('relation review requires the suggested contradiction type for conflicts', () => {
+  relationState.items = [
+    { id: 'claim-a', question: 'AI business', content: 'A', relations: [] },
+    { id: 'claim-b', question: 'AI business trends', content: 'B' }
+  ];
+  relationSandbox.kbPossibleConflict = (source, all) => [
+    { item: all.find(x => x.id === 'claim-b') }
+  ];
+  assert.equal(relationSandbox.reviewRelation('claim-a', 'claim-b', 'related_to', 'accepted'), false);
+  assert.equal(relationState.items[0].relations.length, 0);
+  assert.equal(relationSandbox.reviewRelation('claim-a', 'claim-b', 'contradicts', 'accepted'), true);
+  assert.equal(relationState.items[0].relations[0].type, 'contradicts');
+  relationSandbox.kbPossibleConflict = () => [];
+});
+
 test('AI context includes only user-accepted typed relations', () => {
   const item = {
     id: 'claim-a',
