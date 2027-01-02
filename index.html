@@ -1361,7 +1361,7 @@
             const data=await json(u.origin+path,{headers:{Authorization:'Bearer '+token}},50000);
             if(data.status!=='ok')throw new Error(data.code||'შემოწმება ვერ გაიარა');
             set('research-worker-status','wait',buildCurrent&&configured&&safeDisabled?'შემოწმება დასრულდა — კვლევა გამორთულია':'Worker-ის build ან კონფიგურაცია განახლებას საჭიროებს');
-            const buildNotice='Worker build: '+buildLabel+(buildCurrent?' (მიმდინარე)':' (მოძველებული — განახლება საჭიროა)')+'\n';
+            const buildNotice='Worker build: '+buildLabel+(buildCurrent?' (მიმდინარე)':' (მოძველებული — განახლება საჭიროა)')+'\\nWorker researchEnabled: '+(h.researchEnabled?'true':'false')+'\\n';
             if(id==='btn-test-research-preflight') output(buildNotice+'KV ჩანაწერები სწორია.\nთემები: '+data.topics.count+'\nFeed-ები: '+data.feeds.count+'\nGemini Secret: '+(data.geminiConfigured?'კონფიგურირებულია':'არ არის დადასტურებული')+'\nკვლევა ჩართულია: '+(data.researchEnabled?'კი':'არა')+'\n\nკვლევა არ ჩართულა.');
             else output(buildNotice+'RSS შემოწმება დასრულდა.\n'+(data.feeds||[]).map(x=>(x.ok?'✓ ':'✗ ')+x.host+' — '+(x.ok?'HTTP '+x.status+', ჩანაწერები: '+x.entries:'შეცდომა: '+x.status)).join('\n')+'\n\nხელმისაწვდომი: '+(data.totals?.available??0)+'/'+(data.totals?.checked??0)+'\nკვლევა არ ჩართულა.');
           }
