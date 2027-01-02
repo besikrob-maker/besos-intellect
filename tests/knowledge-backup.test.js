@@ -224,6 +224,51 @@ vm.runInNewContext(
   deleteSandbox
 );
 
+const correctionSourceStart = html.indexOf('function kbApplyCorrection(');
+const correctionSourceEnd = html.indexOf('\n      function kbMarkUseful(', correctionSourceStart);
+assert.notEqual(correctionSourceStart, -1, 'knowledge correction handler must exist');
+assert.notEqual(correctionSourceEnd, -1, 'knowledge correction handler must end before kbMarkUseful');
+const correctionState = { items: [] };
+const correctionSandbox = {
+  Date,
+  prompt: () => 'Corrected information',
+  alert: () => {},
+  loadKnowledge: () => correctionState.items,
+  kbEnrich: item => ({ ...item }),
+  kbSnapshot: (item, action, note) => [...(item.revisions || []), { action, note, content: item.content }],
+  kbRecordLearning: (item, kind, note) => [...(item.learning || []), { kind, note }],
+  kbTokens: () => ['corrected'],
+  saveKnowledge: items => { correctionState.items = items; return true; },
+  renderKnowledgeList: () => {}
+};
+vm.runInNewContext(
+  html.slice(correctionSourceStart, correctionSourceEnd) + '\nglobalThis.applyCorrection = kbApplyCorrection;',
+  correctionSandbox
+);
+
+test('correcting a claim marks inbound and outbound accepted relations for review', () => {
+  correctionState.items = [
+    { id: 'claim-a', question: 'A', content: 'A content', relations: [{
+      targetId: 'claim-b', type: 'supports', createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user', status: 'accepted', reason: 'User accepted support.'
+    }] },
+    { id: 'claim-b', question: 'B', content: 'B content', relations: [{
+      targetId: 'claim-c', type: 'related_to', createdAt: '2027-01-02T10:00:00Z',
+      provenance: 'user', status: 'accepted', reason: 'User accepted relation.'
+    }] },
+    { id: 'claim-c', question: 'C', content: 'C content' }
+  ];
+  correctionSandbox.applyCorrection('claim-b');
+  const source = correctionState.items.find(x => x.id === 'claim-a');
+  const corrected = correctionState.items.find(x => x.id === 'claim-b');
+  assert.equal(source.relations[0].status, 'needs_review');
+  assert.equal(corrected.relations[0].status, 'needs_review');
+  assert.ok(source.learning[0].note.includes('accepted'));
+  assert.ok(corrected.learning.some(x => x.kind === 'მომხმარებლის შესწორება'));
+  assert.ok(corrected.learning.some(x => x.kind === 'კავშირები ხელახლა შესამოწმებელია'));
+  assert.equal(corrected.evidence, undefined);
+});
+
 test('deleting a knowledge target removes inbound links and preserves their history', () => {
   deleteState.items = [
     { id: 'claim-a', question: 'Source claim', content: 'A', relations: [{
