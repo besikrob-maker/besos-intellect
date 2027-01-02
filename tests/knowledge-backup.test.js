@@ -154,7 +154,7 @@ test('session evidence collector rejects empty-userinfo URLs before URL normaliz
   const end = html.indexOf('\n      function kbSnapshot(', start);
   assert.notEqual(start, -1, 'session evidence collector must exist');
   assert.notEqual(end, -1, 'session evidence collector must end before kbSnapshot');
-  const local = {};
+  const local = { backupUrlHasCredentials: value => /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(String(value || '').trim()) };
   vm.runInNewContext(html.slice(start, end) + '\nglobalThis.collect = kbEvidenceFromSession;', local);
   const result = local.collect({ factCheck: { status: 'done', sources: [
     { title: 'Private', url: 'https://@example.org/private' },
