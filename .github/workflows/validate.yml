@@ -30,6 +30,8 @@ jobs:
           node-version: "22"
       - name: Validate HTML and inline JavaScript
         run: python scripts/validate-html.py
+      - name: Test knowledge backup cleaner
+        run: node --test tests/knowledge-backup.test.js
       - name: Validate knowledge schema JSON
         run: python -m json.tool schemas/knowledge-record.schema.json > /dev/null
       - name: Test knowledge validator
