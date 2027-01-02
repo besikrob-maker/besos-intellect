@@ -172,7 +172,8 @@ test("feed-check continues across independent feeds when one provider returns 50
     "https://feeds.bbci.co.uk/news/technology/rss.xml",
     "https://export.arxiv.org/rss/cs.AI"
   ];
-  await kv.put("research:feeds", JSON.stringify(feeds));
+  // Only Google News is configured; the Worker must append the two free backups.
+  await kv.put("research:feeds", JSON.stringify([feeds[0]]));
   const token = "test-token-012345678901234567890123456789";
   const originalFetch = globalThis.fetch;
   const requested = [];
