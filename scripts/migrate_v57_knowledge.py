@@ -50,7 +50,7 @@ def safe_url(value):
             return None
         # Reject embedded credentials: normalized source records may be exported
         # or shown to AI, so never promote credential-bearing URLs.
-        if parsed.username or parsed.password:
+        if parsed.username is not None or parsed.password is not None:
             return None
         if parsed.port not in (None, 80, 443):
             return None
@@ -133,7 +133,7 @@ def migrate(payload):
                         parsed_raw = urlparse(raw_value.strip()) if isinstance(raw_value, str) else None
                     except ValueError:
                         parsed_raw = None
-                    if parsed_raw and (parsed_raw.username or parsed_raw.password):
+                    if parsed_raw and (parsed_raw.username is not None or parsed_raw.password is not None):
                         warnings.append(
                             f"legacy record {index}: credential-bearing evidence URL excluded from normalized source; "
                             "the exact original remains in legacyBackup and should be removed before sharing the migration file"
