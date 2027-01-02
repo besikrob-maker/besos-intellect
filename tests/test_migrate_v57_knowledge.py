@@ -41,6 +41,17 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(len(result["records"]), 1)
         self.assertNotIn("evidenceIds", result["records"][0])
 
+    def test_legacy_verified_label_is_downgraded_and_reported(self):
+        legacy = [{"id": "trusted-1", "question": "Q", "content": "A",
+                   "trust": "გადამოწმებული",
+                   "evidence": [{"title": "Source", "url": "https://example.org/source"}]}]
+        result = m.migrate(legacy)
+        claim = next(x for x in result["records"] if x["type"] == "claim")
+        self.assertEqual(claim["status"], "unverified")
+        self.assertTrue(any("downgraded to unverified" in warning
+                            for warning in result["migrationReport"]["warnings"]))
+        self.assertEqual(result["legacyBackup"], legacy)
+
     def test_revisions_and_learning_retained_in_history(self):
         legacy = [{"id": 1, "question": "Q", "content": "A", "revisions": [{"at": "2026-01-01T00:00:00Z", "note": "fix", "content": "old"}], "learning": [{"at": "2026-01-02T00:00:00Z", "kind": "user correction", "note": "new"}]}]
         record = m.migrate(legacy)["records"][0]
