@@ -3453,7 +3453,7 @@ ${critiquesDump || 'არ არის'}
         const status = statuses.includes(value.status) ? value.status : '';
         const reason = cleanBackupText(value.reason, 2000);
         if (!targetId || targetId === String(ownerId) || !type ||
-            !Number.isFinite(Date.parse(createdAt)) || !/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(createdAt) ||
+            !Number.isFinite(Date.parse(createdAt)) || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(createdAt) ||
             !provenance || !status || !reason.trim()) return null;
         const cleaned = { targetId, type, createdAt, provenance, status, reason };
         if (Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1) {
