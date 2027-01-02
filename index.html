@@ -3392,8 +3392,23 @@ ${critiquesDump || 'არ არის'}
           const related = kbRelated(x, all);
           const conflicts = kbPossibleConflict(x, all);
           const meta = `${x.category || 'ზოგადი'} • ${x.trust || 'შეუმოწმებელი'} • ${x.reviewStatus || 'გადასამოწმებელი'}`;
-          const rel = related.length ? `<div class="hint" style="margin-top:6px;">🔗 დაკავშირებულია: ${related.map(r => escapeHtml(r.item.question.slice(0,70))).join(' · ')}</div>` : '';
-          const conflictNote = conflicts.length ? `<div class="hint" style="margin-top:5px;color:var(--red);">⚠️ შესაძლო წინააღმდეგობა — გადაამოწმეთ: ${conflicts.map(r => escapeHtml(r.item.question.slice(0,65))).join(' · ')}</div>` : '';
+          const relationTypeLabels = { supports: 'ამყარებს', contradicts: 'ეწინააღმდეგება', refines: 'აზუსტებს', depends_on: 'დამოკიდებულია', same_as: 'იგივეა', derived_from: 'მიღებულია აქედან', related_to: 'თემატურად უკავშირდება' };
+          const relationStatusLabels = { proposed: 'შეთავაზებულია', accepted: 'მომხმარებელმა მიიღო', rejected: 'მომხმარებელმა უარყო', needs_review: 'ხელახლა შესამოწმებელია' };
+          const typedRelationsHtml = (x.relations || []).slice(-5).map(r => {
+            const target = all.find(item => String(item.id) === String(r.targetId));
+            return `<div class="hint" style="margin-top:6px;">🧩 ${escapeHtml(relationTypeLabels[r.type] || r.type)} • ${escapeHtml(relationStatusLabels[r.status] || r.status)}: ${escapeHtml(target?.question || 'სამიზნე ჩანაწერი ვერ მოიძებნა')} — ${escapeHtml(r.reason || '')}</div>`;
+          }).join('');
+          const conflictIds = new Set(conflicts.map(r => String(r.item.id)));
+          const existingRelationKeys = new Set((x.relations || []).map(r => `${String(r.targetId)}|${r.type}`));
+          const relationSuggestionsHtml = related.filter(r => {
+            const type = conflictIds.has(String(r.item.id)) ? 'contradicts' : 'related_to';
+            return !existingRelationKeys.has(`${String(r.item.id)}|${type}`);
+          }).slice(0,3).map(r => {
+            const targetId = escapeHtml(r.item.id);
+            const type = conflictIds.has(String(r.item.id)) ? 'contradicts' : 'related_to';
+            const label = relationTypeLabels[type];
+            return `<div class="hint" style="margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:8px;">შესაძლო კავშირი — ${label}: <b>${escapeHtml(r.item.question.slice(0,90))}</b><div style="margin-top:3px;">საერთო სიტყვები: ${r.common.map(escapeHtml).join(', ')}</div><div class="btn-row" style="margin-top:5px;"><button class="btn sm" data-knowledge-relation-accept="${safeId}" data-knowledge-relation-target="${targetId}" data-knowledge-relation-type="${type}">მიღება</button><button class="btn sm" data-knowledge-relation-reject="${safeId}" data-knowledge-relation-target="${targetId}" data-knowledge-relation-type="${type}">უარყოფა</button></div></div>`;
+          }).join('');
           const evidence = (x.evidence || []).filter(e => /^https?:\/\//i.test(e.url || '')).slice(0,5);
           const evidenceNeedsReview = evidence.some(e => e.claimVerification === 'needs_recheck_after_correction');
           const evidenceLabel = evidenceNeedsReview ? 'წყაროები (შესწორების შემდეგ ხელახლა შესამოწმებელია)' : 'წყაროები';
@@ -3401,7 +3416,7 @@ ${critiquesDump || 'არ არის'}
           const learningHtml = (x.learning || []).length ? `<div class="hint">სწავლის ჩანაწერები: ${(x.learning || []).length} • შესწორებები: ${(x.learning || []).filter(l => l.kind === 'მომხმარებლის შესწორება').length}</div>` : '';
           const revisionHtml = (x.revisions || []).length ? `<div class="hint">ცვლილებების ისტორია: ${(x.revisions || []).length} ჩანაწერი</div>` : '';
           const tags = (x.tokens || []).slice(0,7).map(t => `<span class="badge">${escapeHtml(t)}</span>`).join(' ');
-          return `<div class="provider-card"><div style="font-weight:700;">${escapeHtml(x.question || 'უსათაურო ჩანაწერი')}</div><div class="hint">${escapeHtml(meta)} • ${new Date(x.savedAt || Date.now()).toLocaleDateString('ka-GE')}</div><div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">${tags}</div>${rel}${conflictNote}${evidenceHtml}${learningHtml}${revisionHtml}<div class="btn-row" style="margin-top:8px;"><button class="btn sm" data-knowledge-open="${safeId}">ნახვა</button><button class="btn sm" data-knowledge-useful="${safeId}">სასარგებლოა</button><button class="btn sm" data-knowledge-correct="${safeId}">შეცდომის შესწორება</button><button class="btn sm" data-knowledge-check="${safeId}">ხელახლა შემოწმება</button><button class="btn sm" data-knowledge-delete="${safeId}" style="color:var(--red);">წაშლა</button></div><div class="hint" data-knowledge-content="${safeId}" hidden style="white-space:pre-wrap;margin-top:8px;">${escapeHtml(x.content || '')}</div></div>`;
+          return `<div class="provider-card"><div style="font-weight:700;">${escapeHtml(x.question || 'უსათაურო ჩანაწერი')}</div><div class="hint">${escapeHtml(meta)} • ${new Date(x.savedAt || Date.now()).toLocaleDateString('ka-GE')}</div><div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">${tags}</div>${typedRelationsHtml}${relationSuggestionsHtml}${evidenceHtml}${learningHtml}${revisionHtml}<div class="btn-row" style="margin-top:8px;"><button class="btn sm" data-knowledge-open="${safeId}">ნახვა</button><button class="btn sm" data-knowledge-useful="${safeId}">სასარგებლოა</button><button class="btn sm" data-knowledge-correct="${safeId}">შეცდომის შესწორება</button><button class="btn sm" data-knowledge-check="${safeId}">ხელახლა შემოწმება</button><button class="btn sm" data-knowledge-delete="${safeId}" style="color:var(--red);">წაშლა</button></div><div class="hint" data-knowledge-content="${safeId}" hidden style="white-space:pre-wrap;margin-top:8px;">${escapeHtml(x.content || '')}</div></div>`;
         }).join('') : '<div class="empty-state">შესაბამისი ჩანაწერი ვერ მოიძებნა.</div>';
         if (raw.length !== all.length || all.some((x,i) => JSON.stringify(x) !== JSON.stringify(raw[i]))) saveKnowledge(all);
       }
