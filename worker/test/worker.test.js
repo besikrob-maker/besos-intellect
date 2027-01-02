@@ -165,6 +165,36 @@ test("feed-check endpoint reports unavailable feeds without exposing feed URLs",
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("fetchFeedEntries round-robins results so one busy feed cannot crowd out backups", async () => {
+  const urls = [
+    "https://news.google.com/rss",
+    "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "https://feeds.bbci.co.uk/news/business/rss.xml",
+    "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+    "https://export.arxiv.org/rss/cs.AI"
+  ];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const host = new URL(url).hostname;
+    const label = host === "news.google.com" ? "Google" :
+      host === "export.arxiv.org" ? "arXiv" : new URL(url).pathname.split("/")[2];
+    const items = Array.from({ length: 8 }, (_, index) =>
+      `<item><title>${label} ${index}</title><link>https://articles.example/${encodeURIComponent(label)}/${index}</link><description>Summary</description></item>`
+    ).join("");
+    return new Response(`<rss><channel>${items}</channel></rss>`, { status: 200 });
+  };
+  try {
+    const result = await fetchFeedEntries(urls);
+    assert.equal(result.errors.length, 0);
+    assert.equal(result.entries.length, 20);
+    for (const label of ["Google", "technology", "business", "science_and_environment", "arXiv"]) {
+      assert.ok(result.entries.some(entry => entry.title.startsWith(label)), `missing entries from ${label}`);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("feed-check continues across independent feeds when one provider returns 503", async () => {
   const kv = new MemoryKV();
   const feeds = [
