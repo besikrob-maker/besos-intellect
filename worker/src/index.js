@@ -2,6 +2,10 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache
 const MAX_TOPICS = 10;
 const MAX_OUTPUT_CHARS = 12000;
 const MAX_MODEL_RESPONSE_BYTES = 256000;
+const DEFAULT_FEEDS = [
+  "https://feeds.bbci.co.uk/news/technology/rss.xml",
+  "https://export.arxiv.org/rss/cs.AI"
+];
 
 function response(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -127,14 +131,15 @@ function parseFeed(xml, feedUrl) {
 
 async function readFeeds(kv, allowedHosts) {
   const raw = await kv.get("research:feeds");
-  if (!raw) return [];
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { throw new Error("feeds_invalid_json"); }
-  if (!Array.isArray(parsed) || parsed.length > 5 || parsed.some(x => typeof x !== "string" || x.length > 2000)) {
-    throw new Error("feeds_invalid_shape");
+  let parsed = [];
+  if (raw) {
+    try { parsed = JSON.parse(raw); } catch { throw new Error("feeds_invalid_json"); }
+    if (!Array.isArray(parsed) || parsed.length > 5 || parsed.some(x => typeof x !== "string" || x.length > 2000)) {
+      throw new Error("feeds_invalid_shape");
+    }
   }
   const allow = new Set(String(allowedHosts || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
-  return parsed.map(rawUrl => {
+  const configured = parsed.map(rawUrl => {
     let url;
     try { url = new URL(rawUrl); } catch { throw new Error("feed_url_invalid"); }
     if (url.protocol !== "https:" || (url.port && url.port !== "443") || url.username || url.password || !allow.has(url.hostname.toLowerCase())) {
@@ -142,6 +147,14 @@ async function readFeeds(kv, allowedHosts) {
     }
     return url.href;
   });
+  const feeds = [...configured];
+  for (const rawUrl of DEFAULT_FEEDS) {
+    const url = new URL(rawUrl);
+    if (allow.has(url.hostname.toLowerCase()) && !feeds.includes(url.href) && feeds.length < 5) {
+      feeds.push(url.href);
+    }
+  }
+  return feeds;
 }
 
 async function fetchFeedEntries(feedUrls) {
