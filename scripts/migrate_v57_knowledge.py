@@ -120,7 +120,7 @@ def migrate(payload):
             if isinstance(evidence, dict):
                 url = safe_url(evidence.get("url"))
                 if url and source_ids[source_key(url)] not in evidence_ids:
-                    evidence_ids.append(source_ids[url.lower()])
+                    evidence_ids.append(source_ids[source_key(url)])
 
         history = []
         revisions = item.get("revisions", []) if isinstance(item.get("revisions"), list) else []
