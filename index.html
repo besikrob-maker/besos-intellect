@@ -3013,7 +3013,7 @@ ${critiquesDump || 'არ არის'}
         const input = $('#research-worker-url');
         const badge = $('#research-worker-status');
         const output = $('#research-worker-result');
-        const raw = input.value.trim().replace(/\\/+$/, '');
+        const raw = input.value.trim().replace(/\/+$/, '');
         let base;
         try { base = new URL(raw); } catch {}
         if (!base || base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
