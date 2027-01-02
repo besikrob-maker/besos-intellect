@@ -364,7 +364,7 @@ export default {
         }
       });
     }
-    if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405);
+    if (request.method !== "GET") return response({ error: "method_not_allowed" }, 405, requestHeaders);
     if (!env.RESEARCH_KV) return response({ error: "storage_not_configured" }, 503, requestHeaders);
     if (typeof env.RESEARCH_ACCESS_TOKEN !== "string" || env.RESEARCH_ACCESS_TOKEN.length < 32) {
       return response({ error: "access_not_configured" }, 503, requestHeaders);
