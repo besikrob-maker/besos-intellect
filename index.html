@@ -3257,13 +3257,16 @@ ${critiquesDump || 'არ არის'}
         const source = all.find(item => String(item.id) === String(sourceId));
         const target = all.find(item => String(item.id) === String(targetId));
         if (!source || !target || String(source.id) === String(target.id)) return false;
+        const existing = (source.relations || []).some(r =>
+          String(r.targetId) === String(target.id) && r.type === type
+        );
         const candidate = kbRelated(source, all).find(item => String(item.item.id) === String(target.id));
-        if (!candidate) return false;
         const isConflict = kbPossibleConflict(source, all).some(item => String(item.item.id) === String(target.id));
         const expectedType = isConflict ? 'contradicts' : 'related_to';
-        if (type !== expectedType) return false;
+        if (status === 'accepted' && (!candidate || type !== expectedType)) return false;
+        if (status === 'rejected' && !existing && (!candidate || type !== expectedType)) return false;
         const decision = status === 'accepted' ? 'მიიღო' : 'უარყო';
-        const reason = `მომხმარებელმა ${decision} ავტომატურად შემოთავაზებული კავშირი. საერთო საკვანძო სიტყვები: ${candidate.common.join(', ') || 'არ არის'}.`.slice(0, 2000);
+        const reason = `მომხმარებელმა ${decision} ავტომატურად შემოთავაზებული კავშირი. საერთო საკვანძო სიტყვები: ${candidate?.common?.join(', ') || 'აღარ დასტურდება მიმდინარე მსგავსებით'}.`.slice(0, 2000);
         const relation = {
           targetId: String(target.id), type, createdAt: new Date().toISOString(),
           provenance: 'user', status, reason
