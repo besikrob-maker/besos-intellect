@@ -1310,6 +1310,10 @@
         const btn=event.target.closest('#btn-test-gemini,#btn-test-meta,#btn-test-research-worker,#btn-test-research-preflight,#btn-test-research-feeds');
         if(!btn) return;
         event.preventDefault(); event.stopImmediatePropagation();
+        // The main app registers richer direct handlers later in startup.
+        // Let those handle the click when present; keep this listener as a
+        // fallback only if the main app did not finish wiring its controls.
+        if(btn.dataset.beroMainHandler==='1') return;
         const id=btn.id;
         if(id==='btn-test-gemini') run(id,async()=>{
           const key=$('key-gemini')?.value.trim(); if(!key){set('cfg-status-gemini','off','ჩაწერეთ გასაღები');return;}
@@ -4044,6 +4048,13 @@ ${corpus}`;
       $('#btn-test-research-preflight').addEventListener('click', testResearchPreflight);
       $('#btn-test-research-feeds').addEventListener('click', testResearchFeeds);
       $('#btn-test-meta').addEventListener('click', testMetaModels);
+      // Mark controls with their primary handler so the early diagnostic
+      // fallback does not issue a second request for the same user click.
+      ['btn-test-gemini', 'btn-test-research-worker', 'btn-test-research-preflight',
+       'btn-test-research-feeds', 'btn-test-meta'].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.dataset.beroMainHandler = '1';
+      });
 
       $('#provider-meta').addEventListener('change', (e) => {
         const sel = $('#model-meta');
