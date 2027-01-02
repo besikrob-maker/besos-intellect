@@ -12,6 +12,8 @@ KINDS = {"claim", "source", "hypothesis", "preference", "decision", "correction"
 STATUSES = {"unverified", "partially_verified", "verified", "disputed", "rejected", "expired"}
 PROVENANCE = {"user", "source", "assistant", "import"}
 ACTIONS = {"created", "updated", "verified", "disputed", "corrected", "expired"}
+RELATION_TYPES = {"supports", "contradicts", "refines", "depends_on", "same_as", "derived_from", "related_to"}
+RELATION_STATUSES = {"proposed", "accepted", "rejected", "needs_review"}
 REQUIRED = {"id", "schemaVersion", "type", "title", "content", "topics",
             "createdAt", "updatedAt", "status", "provenance"}
 OPTIONAL = {"url", "entities", "lastReviewedAt", "confidence", "evidenceIds",
@@ -114,6 +116,37 @@ def validate_record(r, index):
             fail(where + ".url must be a string")
         if not safe_http_url(r["url"]):
             fail(where + ".url must be a valid HTTP(S) url (safe public target required)")
+    if "relations" in r:
+        if not isinstance(r["relations"], list):
+            fail(where + ".relations must be an array")
+        relation_required = {"targetId", "type", "createdAt", "provenance", "status", "reason"}
+        relation_allowed = relation_required | {"confidence"}
+        for j, relation in enumerate(r["relations"]):
+            relation_where = where + ".relations[" + str(j) + "]"
+            if not isinstance(relation, dict):
+                fail(relation_where + " must be an object")
+            missing_relation = relation_required - relation.keys()
+            extra_relation = relation.keys() - relation_allowed
+            if missing_relation:
+                fail(relation_where + " missing fields: " + ", ".join(sorted(missing_relation)))
+            if extra_relation:
+                fail(relation_where + " has unsupported fields: " + ", ".join(sorted(extra_relation)))
+            target = relation["targetId"]
+            if not isinstance(target, str) or not target.strip() or len(target) > 128:
+                fail(relation_where + ".targetId is invalid")
+            if not isinstance(relation["type"], str) or relation["type"] not in RELATION_TYPES:
+                fail(relation_where + " has an unsupported relation type")
+            timestamp(relation["createdAt"], relation_where + ".createdAt")
+            if not isinstance(relation["provenance"], str) or relation["provenance"] not in PROVENANCE:
+                fail(relation_where + " has an unsupported provenance")
+            if not isinstance(relation["status"], str) or relation["status"] not in RELATION_STATUSES:
+                fail(relation_where + " has an unsupported status")
+            if not isinstance(relation["reason"], str) or not relation["reason"].strip() or len(relation["reason"]) > 2000:
+                fail(relation_where + ".reason is invalid")
+            if "confidence" in relation:
+                value = relation["confidence"]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+                    fail(relation_where + ".confidence must be a finite number between 0 and 1")
     if "history" in r:
         if not isinstance(r["history"], list):
             fail(where + ".history must be an array")
@@ -158,6 +191,12 @@ def main():
         for target in record.get("relationIds", []):
             if target not in ids:
                 fail("records[" + str(i) + "].relationIds references missing id: " + target)
+        for relation in record.get("relations", []):
+            target = relation["targetId"]
+            if target not in ids:
+                fail("records[" + str(i) + "].relations references missing id: " + target)
+            if target == record["id"]:
+                fail("records[" + str(i) + "].relations cannot reference itself")
     print("PASS: " + str(len(records)) + " knowledge record(s); IDs and references are valid.")
 
 
